@@ -214,6 +214,15 @@ const SCENES = [
     name: '03-event-crud',
     run: async (page) => {
       await goto(page, '/evt/new');
+      // フルロード直後はカレンダー一覧が未ロードで formData.calendarId='' になることがある。
+      // 空のまま作成すると詳細画面で「有効なカレンダーがありません」となり削除ボタンが出ないため、
+      // 一覧がロードされるのを待って保存先を明示選択する
+      await page.waitForSelector('section:has-text("現在の保存先") button:has-text("変更")', { timeout: 30_000 });
+      await page.click('section:has-text("現在の保存先") button:has-text("変更")');
+      await page.waitForSelector('.calendar-ribbon.selectable', { timeout: 60_000 });
+      await sleep(1000);
+      await page.locator('.calendar-ribbon.selectable').first().click();
+      await sleep(1000);
       await type(page, '[aria-label="タイトル"]', EVENT_TITLE);
       await page.click('button[type="submit"]');
       await sleep(4000);
