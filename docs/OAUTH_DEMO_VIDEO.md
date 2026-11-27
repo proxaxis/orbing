@@ -179,3 +179,8 @@ the user's Google account (Google Calendar and Google Photos).
   必ず手動シーン 0 で撮ること
 - デモで使う共有相手・連絡先検索語はアカウントに実在するものを選ぶ
   (架空の候補だと「機能が動いている」証拠にならない)
+
+## 提出物
+
+- 最終動画: https://youtu.be/ITYYbAaTOCE (8分54秒, 手動収録 `~/my-cap.mp4` + Photos Picker 静止画挿入 + 区間別の英語キャプション)
+- 元素材: `~/my-cap.mp4` (手動全編収録), `~/my-scr-1.png` / `~/my-scr-2.png` (Picker ウィンドウの静止画. 画面外に開くため映像に写らなかった)
