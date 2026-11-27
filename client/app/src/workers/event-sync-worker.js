@@ -7,6 +7,7 @@
  * 返信:      { jobId, ok: true, result } / { jobId, ok: false, error: {message, status} }
  */
 import * as gCalAPI from '@/services/google-calendar-api.js';
+import { setWorkerSessionId } from '@/services/native-session.js';
 
 /** @type {Record<string, Function>} 実行可能な操作とサービス関数の対応 */
 const OPERATIONS = {
@@ -18,7 +19,8 @@ const OPERATIONS = {
 };
 
 self.onmessage = async (event) => {
-  const { jobId, op, args = [] } = event.data ?? {};
+  const { jobId, op, args = [], sid } = event.data ?? {};
+  setWorkerSessionId(sid);
   const fn = OPERATIONS[op];
   if (!fn) {
     self.postMessage({ jobId, ok: false, error: { message: `Unknown operation: ${op}`, status: 0 } });

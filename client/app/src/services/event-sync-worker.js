@@ -20,6 +20,8 @@ function operationFor(op) {
   return null;
 }
 
+import { getNativeSessionId } from '@/services/native-session.js';
+
 /** @type {Worker|null} 遅延生成する共有ワーカー */
 let worker = null;
 /** @type {number} ジョブ ID のシーケンス */
@@ -71,7 +73,8 @@ export function runEventOperation(op, ...args) {
       // 引数にはフォームの ref/reactive(Proxy)が混ざることがある。Proxy は structuredClone
       // できず WebKit では postMessage が DataCloneError になるため、JSON 正規化で
       // プレーンな値だけを Worker へ送る（IndexedDB 書き込み側も同じ方法で正規化済み）
-      ensureWorker().postMessage({ jobId, op, args: JSON.parse(JSON.stringify(args)) });
+      // Worker 内では localStorage が使えないためセッション ID をメッセージに添える
+      ensureWorker().postMessage({ jobId, op, args: JSON.parse(JSON.stringify(args)), sid: getNativeSessionId() });
     } catch (error) {
       pendingJobs.delete(jobId);
       reject(error instanceof Error ? error : new Error(String(error)));

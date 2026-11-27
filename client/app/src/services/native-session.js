@@ -9,6 +9,17 @@ const STORAGE_KEY = 'orbit-native-session';
 export const NATIVE_SESSION_HEADER = 'X-Orbit-Session';
 const BFF_BASE_URL = (import.meta.env.VITE_BFF_APP_BASE_URL ?? '').replace(/\/$/, '');
 
+/** @type {string | null} Worker コンテキストで postMessage 経由で注入されたセッション ID */
+let workerSessionId = null;
+
+/**
+ * Worker 内で使用するセッション ID を注入する（Worker には localStorage が無いため）
+ * @param {string | null | undefined} sessionId
+ */
+export const setWorkerSessionId = (sessionId) => {
+  workerSessionId = sessionId ?? null;
+};
+
 /**
  * Capacitor ネイティブ上で動作しているか
  * @returns {boolean}
@@ -16,10 +27,14 @@ const BFF_BASE_URL = (import.meta.env.VITE_BFF_APP_BASE_URL ?? '').replace(/\/$/
 export const isNativeApp = () => Boolean(globalThis.Capacitor?.isNativePlatform?.());
 
 /**
- * ネイティブアプリに保存されたセッション ID を返す（Web/未保存なら null）
+ * ネイティブアプリに保存されたセッション ID を返す（Web/未保存なら null）。
+ * Worker コンテキストでは localStorage が無いため setWorkerSessionId の値を使う
  * @returns {string | null}
  */
-export const getNativeSessionId = () => (isNativeApp() ? localStorage.getItem(STORAGE_KEY) : null);
+export const getNativeSessionId = () => {
+  if (typeof localStorage === 'undefined') return workerSessionId;
+  return isNativeApp() ? localStorage.getItem(STORAGE_KEY) : null;
+};
 
 /**
  * セッション ID を保存・削除する（ネイティブ以外では何もしない）
