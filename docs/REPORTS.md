@@ -11,3 +11,4 @@ YYYY-MM-DD | <commit> | 概要
 2026-11-27 | e91b3ad | logo/ 正本から client/website のアイコン・OGP・favicon を差し替えて両 Worker へ再デプロイ
 2026-11-27 | 928d890 | BFF スタックを docker-compose.orbing.yml でコンテナ化 (orbit_server + orbit_redis + orbit_tunnel), Realm は named volume へ引き継ぎ, tunnel ingress を orbit_server:8787 に更新
 2026-11-27 | ccb4410 | demo-video 03-event-crud でカレンダー一覧ロードを待って保存先を明示選択するよう修正 (calendarId 空による削除ボタン欠落タイムアウトの解消)
+2026-11-27 | 1042e61 | demo-video 04/05 修正: otherContacts 用 readMask 分離 (userDefined 400 拒否), ensureEventAlbum 結果をローカル保存へ書き戻し (アルバム二重作成・offline-id PATCH 404 の解消), batchCreate 個別ステータス検査, 05 の詳細開き直しと実画像 PNG 化
