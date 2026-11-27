@@ -10,3 +10,4 @@ YYYY-MM-DD | <commit> | 概要
 2026-11-27 | adb263a | logo/ に Penpot からの PNG/SVG 書き出しを追加, docs/TASK.md と環境ドキュメント, tools/emu.sh を追加
 2026-11-27 | e91b3ad | logo/ 正本から client/website のアイコン・OGP・favicon を差し替えて両 Worker へ再デプロイ
 2026-11-27 | 928d890 | BFF スタックを docker-compose.orbing.yml でコンテナ化 (orbit_server + orbit_redis + orbit_tunnel), Realm は named volume へ引き継ぎ, tunnel ingress を orbit_server:8787 に更新
+2026-11-27 | ccb4410 | demo-video 03-event-crud でカレンダー一覧ロードを待って保存先を明示選択するよう修正 (calendarId 空による削除ボタン欠落タイムアウトの解消)
