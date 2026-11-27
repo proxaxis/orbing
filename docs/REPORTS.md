@@ -9,3 +9,4 @@ YYYY-MM-DD | <commit> | 概要
 2026-11-27 | 8ed4970 | アプリ名を Orbing に変更し client を app.orbing.veruxen.com, website を orbing.veruxen.com の Workers カスタムドメインへデプロイ
 2026-11-27 | adb263a | logo/ に Penpot からの PNG/SVG 書き出しを追加, docs/TASK.md と環境ドキュメント, tools/emu.sh を追加
 2026-11-27 | e91b3ad | logo/ 正本から client/website のアイコン・OGP・favicon を差し替えて両 Worker へ再デプロイ
+2026-11-27 | 928d890 | BFF スタックを docker-compose.orbing.yml でコンテナ化 (orbit_server + orbit_redis + orbit_tunnel), Realm は named volume へ引き継ぎ, tunnel ingress を orbit_server:8787 に更新
