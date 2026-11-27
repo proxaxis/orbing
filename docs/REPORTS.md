@@ -12,3 +12,4 @@ YYYY-MM-DD | <commit> | 概要
 2026-11-27 | 928d890 | BFF スタックを docker-compose.orbing.yml でコンテナ化 (orbit_server + orbit_redis + orbit_tunnel), Realm は named volume へ引き継ぎ, tunnel ingress を orbit_server:8787 に更新
 2026-11-27 | ccb4410 | demo-video 03-event-crud でカレンダー一覧ロードを待って保存先を明示選択するよう修正 (calendarId 空による削除ボタン欠落タイムアウトの解消)
 2026-11-27 | 1042e61 | demo-video 04/05 修正: otherContacts 用 readMask 分離 (userDefined 400 拒否), ensureEventAlbum 結果をローカル保存へ書き戻し (アルバム二重作成・offline-id PATCH 404 の解消), batchCreate 個別ステータス検査, 05 の詳細開き直しと実画像 PNG 化
+- 2026-11-27 `2cac4d6` Android ネイティブ対応: OAuth を外部ブラウザで行いコールバックを me.proxaxis.orbit:// ディープリンクでアプリへ戻す構成に変更. BFF は client=capacitor の state 振り分け + X-Orbit-Session ヘッダー認証 + https://localhost の CORS 許可, client は native-session.js でセッション保持・ヘッダー注入・appUrlOpen 処理. Android アイコンを logo/ 正本から全密度生成 (背景 #FF3434)
