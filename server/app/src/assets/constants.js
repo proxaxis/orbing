@@ -99,7 +99,6 @@ export const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.appdata'];
 // メイン認可のスコープ。People / Drive API はオプトインのため含めない
 export const MAIN_SCOPES = [
   'https://www.googleapis.com/auth/calendar',
-  'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/userinfo.profile',
 ];
 

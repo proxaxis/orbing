@@ -51,7 +51,7 @@ Google OAuth 検証(プロジェクト `proxaxis-bolt-orbit`)の再提出用デ�
 
 ### 2. 予定の作成と削除(自動収録可)
 
-スコープ: `auth/calendar` + `calendar.events`(補助実演)
+スコープ: `auth/calendar`(events.* を包含)
 
 - `/evt/new` で予定を作成 → カレンダー上に表示される(`03-event-crud`)
 - 続けて詳細画面から削除

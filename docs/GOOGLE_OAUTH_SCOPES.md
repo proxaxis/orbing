@@ -14,13 +14,14 @@ Orbit Calendar が Google OAuth で要求するスコープと、それぞれの
 
 | スコープ | 用途 | 呼び出す API |
 | --- | --- | --- |
-| `calendar` | カレンダー一覧・カレンダー詳細・ACL の読み書き | `calendarList.list/get`・`calendars.get`・`acl.list/insert/patch/delete`（共有設定） |
-| `calendar.events` | 予定・タスクイベントの読み書き（作成・更新・削除・移動・instances 展開） | `events.list/get/insert/patch/delete/move/instances`・`freeBusy` |
+| `calendar` | カレンダー一覧・カレンダー詳細・ACL の読み書き・予定/タスクイベントの読み書き | `calendarList.list/get`・`calendars.get`・`acl.list/insert/patch/delete`（共有設定）・`events.list/get/insert/patch/delete/move/instances`・`freeBusy` |
 | `userinfo.profile` | 表示名・アバターの取得（ログイン時） | `oauth2.userinfo.get`（id_token デコード失敗時のフォールバック。`server/app/src/services/google.js`） |
 
 予定に加えて**タスク**も Google Calendar イベントとして保存される
 （`extendedProperties.shared` に `orbitIsTask` 等を格納）ため、
-タスク機能も `calendar` / `calendar.events` スコープで動作する。
+タスク機能も `calendar` スコープで動作する。
+`calendar.events` は `calendar` に包含されるため重複要求しない
+（OAuth 検証の scope strict match に合わせて削除済み）。
 
 ## 追加認可（オプトイン・設定画面から個別に許可）
 
@@ -58,7 +59,7 @@ appcreateddata + Picker の最小構成。
 ## スコープ要求フロー
 
 ```
-ログイン          → MAIN_SCOPES（calendar + calendar.events + userinfo.profile）
+ログイン          → MAIN_SCOPES（calendar + userinfo.profile）
 写真添付を利用     → + PHOTO_SHARING_SCOPES
 招待者検索を利用   → + PEOPLE_SCOPES
 Drive 同期を有効化 → + DRIVE_SCOPES
@@ -79,18 +80,16 @@ Drive 同期を有効化 → + DRIVE_SCOPES
 **`https://www.googleapis.com/auth/calendar`**
 - 用途: カレンダー一覧の取得、各カレンダーの表示名・色・タイムゾーンの反映、
   共有設定 UI からの ACL（`acl.list/insert/patch/delete`）操作。
+  あわせて予定とタスク（Google Calendar イベントとして保存）の
+  作成・取得・更新・削除・移動、繰り返しの instances 展開、招待者属性の更新、
+  オフラインキュー経由の差分 PATCH（`events.*`・`freeBusy`）を行う。
 - 狭いスコープでは不足な理由: `calendar.events` はイベントのみで
-  calendarList・ACL を含まない。`calendar.readonly` は書き込み不可。
+  calendarList・ACL を含まない。`calendar.events.readonly` では
+  insert/patch/delete/move ができない。`calendar.readonly` は書き込み不可。
   `calendar.calendarlist` / `calendar.freebusy` / `calendar.settings.readonly`
   の分割スコープでは ACL の読み書き（共有相手への権限付与）をカバーできない。
-
-**`https://www.googleapis.com/auth/calendar.events`**
-- 用途: 予定とタスク（Google Calendar イベントとして保存）の
-  作成・取得・更新・削除・移動、繰り返しの instances 展開、招待者属性の更新、
-  オフラインキュー経由の差分 PATCH。
-- 狭いスコープでは不足な理由: `calendar.events.readonly` では
-  insert/patch/delete/move ができず、本アプリの中核機能（イベント編集）が
-  成立しない。
+  イベント操作は `calendar.events` が相当するが `calendar` に包含されるため、
+  重複要求を避けて `calendar` のみを要求する。
 
 **`https://www.googleapis.com/auth/userinfo.profile`**
 - 用途: ログイン時に id_token / userinfo から sub・name・picture を取得し、
@@ -141,13 +140,13 @@ Drive 同期を有効化 → + DRIVE_SCOPES
 
 ```
 Orbit Calendar is a calendar PWA backed by Google Calendar. Scope usage:
-- auth/calendar: list calendars, read calendar metadata, and manage sharing
-  ACLs (acl.list/insert/patch/delete) from the sharing settings UI. Narrower
-  scopes (calendar.events, calendarlist, freebusy, readonly) cannot cover
-  calendarList + ACL writes.
-- auth/calendar.events: create/read/update/delete/move events — including
-  tasks stored as Calendar events — and expand recurring instances.
-  events.readonly cannot perform writes.
+- auth/calendar: list calendars, read calendar metadata, manage sharing
+  ACLs (acl.list/insert/patch/delete) from the sharing settings UI, and
+  create/read/update/delete/move events — including tasks stored as
+  Calendar events — plus expand recurring instances. Narrower scopes
+  (calendar.events, calendarlist, freebusy, readonly) cannot cover
+  calendarList + ACL writes; auth/calendar already encompasses
+  calendar.events, so the redundant granular scope is not requested.
 - auth/userinfo.profile: obtain sub/name/picture for account display only.
 - photoslibrary.appendonly + readonly.appcreateddata +
   photospicker.mediaitems.readonly: attach user-picked photos to events via
