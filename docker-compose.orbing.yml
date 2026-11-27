@@ -1,0 +1,44 @@
+name: orbit_bff
+
+# sv.orbing.veruxen.com 向け BFF スタック (Cloudflare Workers 移行後の新構成)
+# server + redis + cloudflared tunnel. client/website は Workers 側で配信するため含まない
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: orbit_redis
+    restart: unless-stopped
+    volumes:
+      - nv_redis:/data
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: orbit-server:orbing
+    container_name: orbit_server
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    env_file:
+      - .env.docker
+    volumes:
+      - nv_realm:/app/.realm
+    # イメージに焼き込まれた .env (ホストパス入り) が env_file 値を上書きするため除去してから起動
+    command: sh -c "rm -f .env && npm run build && node dist/index.js"
+    depends_on:
+      - redis
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: orbit_tunnel
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN is required}
+    command: tunnel --no-autoupdate run
+    depends_on:
+      - server
+
+volumes:
+  nv_redis:
+  nv_realm:

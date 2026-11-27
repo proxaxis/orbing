@@ -25,3 +25,5 @@ Thumbs.db
 .devin
 
 .wrangler/
+*.realm
+*.realm.*
