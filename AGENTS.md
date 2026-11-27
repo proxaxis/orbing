@@ -10,18 +10,13 @@ Google カレンダーがバックエンドの PWA. `client/`(Quasar+Vue3+Pinia,
 - 全角の `（）` は使わず半角の `()` を使う
 - `**` 太字は基本使用しない
 
-## docker compose をこの環境から実行するときの注意
+## コミット時の記録
 
-この作業環境は `orbit_orchestrator` コンテナ内で, ホストのリポジトリ(`/home/me/devserver/orbit`)が `/ws` にマウントされている. `docker` CLI はホストのデーモンを操作するが, compose の相対パスは実行側(このコンテナ)のパスで解決される.
+コミットしたときは, コミット ID とともにやったことを `docs/REPORTS.md` に簡潔に記録する. 新しい記録はファイル末尾に追記し, 1 コミットにつき日付・コミット ID (短縮)・概要の 1 エントリとする.
 
-`docker compose -f docker-compose.development.yml up -d` を `/ws` からそのまま実行すると, `volumes: ./client/app:/app` が `/ws/client/app`(ホストに存在しないパス)として bind され, コンテナの `/app` が空になって起動失敗する. 必ず `--project-directory` でホスト側パスを指定すること:
+## この環境について
 
-```bash
-docker compose -f docker-compose.development.yml \
-  --project-directory /home/me/devserver/orbit up -d
-```
-
-(`/home/me/devserver/orbit` → `/ws` のシンボリックリンクをコンテナ内に作成済み. env_file もこの経路で読み取れる)
+この作業環境は Docker コンテナ内で, docker デーモンは DinD (Docker-in-Docker) として同じコンテナ内で動作する. `DOCKER_HOST=tcp://localhost:2375` が環境変数として設定済みのため `docker` コマンドはそのまま使える. compose の相対パスもこの環境のパスで解決されるため `--project-directory` の指定は不要.
 
 ## dev スタックのポートと NODE_ENV
 
