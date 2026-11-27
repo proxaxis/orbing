@@ -3,9 +3,11 @@
  * 作成・更新・写真アルバム紐づけ・画面遷移をここに集約する。
  */
 import { useRoute, useRouter } from 'vue-router';
-import { useEvents } from '@/composables/useEvents.js';
+import { useEvents, notifyEventDataChanged } from '@/composables/useEvents.js';
 import { usePhotos } from '@/composables/usePhotos.js';
 import { useUserStore } from '@/stores/user.js';
+import { useEventStore } from '@/stores/event.js';
+import { upsertStoredEvent } from '@/services/event-offline.js';
 import { TAGS_SHARED_PROPERTY } from '@/services/event-tags.js';
 
 /**
@@ -54,7 +56,15 @@ export function useEventSubmit() {
         try {
           const saved = (await synced) ?? event;
           if (!saved || String(saved.id).startsWith('offline-')) throw new Error('イベントのサーバ同期が完了していないためアルバムを作成できませんでした');
-          await photos.ensureEventAlbum(photos.applySubmitBody(saved, { ...body, attendees }));
+          const withBody = photos.applySubmitBody(saved, { ...body, attendees });
+          await photos.ensureEventAlbum(withBody);
+          // ensureEventAlbum は extendedProperties への PATCH と引数オブジェクトの raw 更新まで。
+          // ローカル保存済みイベントには反映されないため詳細画面の紐づけ表示が出ず、
+          // 続けてアップロードすると binding 未検出でアルバムを二重作成してしまう。
+          // ローカルにも書き戻して一覧・詳細のキャッシュを更新する
+          await upsertStoredEvent(withBody);
+          useEventStore().invalidateEventCache();
+          notifyEventDataChanged();
         } catch (albumError) {
           userStore.setError(true, albumError);
         }

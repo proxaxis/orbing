@@ -25,6 +25,9 @@ let searchDebounceResolve = null;
 /** @type {string} 検索時に取得する連絡先フィールド（metadata は「その他の連絡先」判定に必要） */
 const SEARCH_READ_MASK = 'names,emailAddresses,photos,userDefined,metadata';
 
+/** @type {string} 「その他の連絡先」検索用。userDefined は otherContacts 系の読み取りで 400 拒否されるため外す */
+const OTHER_READ_MASK = 'names,emailAddresses,photos,metadata';
+
 /**
  * 連絡先が検索文字列に一致するかを判定する
  * @param {GooglePeoplePerson} person 判定対象の連絡先
@@ -112,7 +115,7 @@ export function usePeople() {
       let people = [];
       if (!isLabelQuery) {
         // 登録済み連絡先と「その他の連絡先」を並行して検索し、結果をマージする
-        const [contactsResult, otherContactsResult] = await Promise.allSettled([gPeopleAPI.searchContacts(token, searchText, { readMask: SEARCH_READ_MASK, pageSize: 10 }), gPeopleAPI.searchOtherContacts(token, searchText, { readMask: SEARCH_READ_MASK, pageSize: 10 })]);
+        const [contactsResult, otherContactsResult] = await Promise.allSettled([gPeopleAPI.searchContacts(token, searchText, { readMask: SEARCH_READ_MASK, pageSize: 10 }), gPeopleAPI.searchOtherContacts(token, searchText, { readMask: OTHER_READ_MASK, pageSize: 10 })]);
         if (contactsResult.status === 'rejected' && otherContactsResult.status === 'rejected') {
           throw contactsResult.reason;
         }

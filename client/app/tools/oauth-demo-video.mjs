@@ -162,6 +162,22 @@ async function openDetailsAccordion(page) {
   await sleep(1500);
 }
 
+/**
+ * イベントフォームで保存先カレンダーを明示選択する。
+ * /evt/new へのフルロード直後はカレンダー一覧が未ロードで formData.calendarId='' のまま
+ * 作成されることがあり, 詳細画面で「有効なカレンダーがありません」となり削除ボタン等が出ない。
+ * 一覧のロードを待って先頭の writable カレンダーを選択して回避する。
+ */
+async function selectWritableCalendar(page) {
+  const changeButton = 'section:has-text("現在の保存先") button:has-text("変更")';
+  await page.waitForSelector(changeButton, { timeout: 30_000 });
+  await page.click(changeButton);
+  await page.waitForSelector('.calendar-ribbon.selectable', { timeout: 60_000 });
+  await sleep(1000);
+  await page.locator('.calendar-ribbon.selectable').first().click();
+  await sleep(1000);
+}
+
 /* --------------------------------- シーン一覧 --------------------------------- */
 
 /**
@@ -214,15 +230,7 @@ const SCENES = [
     name: '03-event-crud',
     run: async (page) => {
       await goto(page, '/evt/new');
-      // フルロード直後はカレンダー一覧が未ロードで formData.calendarId='' になることがある。
-      // 空のまま作成すると詳細画面で「有効なカレンダーがありません」となり削除ボタンが出ないため、
-      // 一覧がロードされるのを待って保存先を明示選択する
-      await page.waitForSelector('section:has-text("現在の保存先") button:has-text("変更")', { timeout: 30_000 });
-      await page.click('section:has-text("現在の保存先") button:has-text("変更")');
-      await page.waitForSelector('.calendar-ribbon.selectable', { timeout: 60_000 });
-      await sleep(1000);
-      await page.locator('.calendar-ribbon.selectable').first().click();
-      await sleep(1000);
+      await selectWritableCalendar(page);
       await type(page, '[aria-label="タイトル"]', EVENT_TITLE);
       await page.click('button[type="submit"]');
       await sleep(4000);
@@ -272,10 +280,18 @@ const SCENES = [
     run: async (page) => {
       // 小さなデモ用 PNG を生成してアップロードする
       const pngPath = path.join(OUT_DIR, 'demo-photo.png');
-      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAATSURBVBhXY/iPA4YMmILh/wcAgP//AUr9G1d9H0i4AAAAAElFTkSuQmCC', 'base64');
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uzAAAACXBIWXMAAAABAAAAAQBPJcTWAAAHYklEQVR4nO3VwQkAIBDAMAX33/jALezDZIL+umcBAK+dOgAAfmTAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoCAAQNAwIABIGDAABAwYAAIGDAABAwYAAIGDAABAwaAgAEDQMCAASBgwAAQMGAACBgwAAQMGAACBgwAAQMGgIABA0DAgAEgYMAAEDBgAAgYMAAEDBgAAgYMAAEDBoDABZmVCHtj6cWZAAAAAElFTkSuQmCC',
+        'base64',
+      );
       await fs.writeFile(pngPath, png);
 
-      await goto(page, '/evt/new');
+      // 写真共有はオプトイン (usePhotoSharing は IndexedDB 保存) のため,
+      // 新規コンテキストでは /authorized?t=photo-sharing でメモリ上のフラグを立ててから遷移する
+      await goto(page, '/authorized?t=photo-sharing');
+      await sleep(2000);
+      await spaNavigate(page, '/evt/new');
+      await selectWritableCalendar(page);
       await type(page, '[aria-label="タイトル"]', `${EVENT_TITLE} album`);
       await openDetailsAccordion(page);
       // 写真共有が未許可だとアルバム欄自体が描画されない
@@ -290,6 +306,17 @@ const SCENES = [
       await sleep(5000);
       // アルバムが作成されると詳細画面に写真アルバム欄が出る
       await page.waitForSelector('.photos-section', { timeout: 90_000 });
+      // 詳細画面は mount 時のスナップショットでアルバム紐づけが反映されない。
+      // バックグラウンド同期 (アルバム作成 + extendedProperties PATCH + ローカル書き戻し)
+      // の完了を待ってからカレンダーのイベントセル経由で実 ID の詳細を開き直す
+      await sleep(20000);
+      await spaNavigate(page, '/');
+      const eventCell = page.locator(`text=${EVENT_TITLE} album`).first();
+      await eventCell.waitFor({ timeout: 60_000 });
+      await eventCell.click();
+      await sleep(2500);
+      // 「アルバムを開く」リンク = binding 反映済みの印
+      await page.waitForSelector('.photos-section a.album-link', { timeout: 120_000 });
       await sleep(1500);
       // 隠し file input に直接ファイルを流し込むとアップロードが始まる
       await page.setInputFiles('.photos-section input[type="file"]', pngPath);
@@ -324,6 +351,10 @@ async function main() {
         recordVideo: { dir: OUT_DIR, size: VIEWPORT },
       });
       const page = await ctx.newPage();
+      page.on('console', (m) => {
+        if (m.type() === 'error') console.log(`  [console.error] ${m.text().slice(0, 200)}`);
+      });
+      page.on('pageerror', (e) => console.log(`  [pageerror] ${String(e).slice(0, 200)}`));
       await page.setExtraHTTPHeaders({ 'Accept-Language': 'ja-JP,ja;q=0.9' });
       if (cookies.length) await ctx.addCookies(cookies);
       try {

@@ -170,11 +170,18 @@ export function usePhotos() {
         if (uploadToken) uploadTokens.push({ uploadToken, fileName: file.fileName });
       }
       userStore.setLoading(true, 'アルバムに追加しています...');
-      await photosAPI.batchCreateMediaItems(
+      // batchCreate は HTTP 200 でも newMediaItemResults の個別ステータスが失敗しうる
+      // (非対応形式や破損データなど). mediaItem を持たない結果は失敗として扱う
+      const created = await photosAPI.batchCreateMediaItems(
         authStore.photoToken,
         uploadTokens.map((item) => ({ simpleMediaItem: { uploadToken: item.uploadToken, fileName: item.fileName } })),
         binding.albumId,
       );
+      const results = created?.newMediaItemResults ?? [];
+      const failures = results.filter((result) => !result.mediaItem);
+      if (failures.length) {
+        throw new Error(`写真の追加に失敗しました (${failures.length}/${results.length} 件). ${failures[0]?.status?.message ?? ''}`);
+      }
       return binding;
     } finally {
       userStore.setLoading(false);
