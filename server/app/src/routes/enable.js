@@ -8,6 +8,7 @@ import {
   ADDITIONAL_AUTH,
   ADDITIONAL_AUTH_TYPES,
   getAuthStateKey,
+  nativeRedirectUrl,
 } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { getSession, upsertGrant } from '@/services/realm.js';
@@ -33,11 +34,14 @@ export const registerEnableRoutes = (app) => {
     let sessionId;
     /** @type {string | undefined} */
     let type;
+    /** @type {boolean} */
+    let isNative = false;
     if (stateRaw) {
       try {
         const parsed = JSON.parse(stateRaw);
         sessionId = parsed?.s;
         type = parsed?.t;
+        isNative = parsed?.c === 'capacitor';
       } catch {
         sessionId = stateRaw; // 旧形式（セッションIDのみ）はクエリの t に委ねる
       }
@@ -50,7 +54,7 @@ export const registerEnableRoutes = (app) => {
     const grantType = /** @type {AdditionalAuthType} */ (type);
 
     const redirectTo = (/** @type {string} */ path) =>
-      c.redirect(`${env.VITE_CLIENT_APP_BASE_URL}/${path}?t=${grantType}`);
+      c.redirect(isNative ? nativeRedirectUrl(path, { t: grantType }) : `${env.VITE_CLIENT_APP_BASE_URL}/${path}?t=${grantType}`);
 
     // code / state がない場合（ユーザーが同意を拒否した場合等）もフロントへ戻す
     const session = sessionId ? getSession(sessionId) : null;

@@ -8,14 +8,32 @@ import { realm, createSession, upsertUser, upsertGrant } from '@/services/realm.
 import { getOAuth2Client, getGoogleUserId } from '@/services/google.js';
 import { getSessionFromCookie, setSessionCookie } from '@/services/session.js';
 import { errMessage } from '@/services/utils.js';
+import { redis } from '@/services/redis.js';
+import { getAuthStateKey, nativeRedirectUrl } from '@/assets/constants.js';
 
 /**
  * @param {AppHono} app
  */
 export const registerLoginResultRoutes = (app) => {
   app.get('/login-result', async (c) => {
+    // /login で state に保持したクライアント種別を復元する（ワンタイム利用）
+    const state = c.req.query('state');
+    const stateKey = state ? getAuthStateKey(state) : null;
+    const stateRaw = stateKey ? await redis.get(stateKey) : null;
+    if (stateRaw && stateKey) {
+      await redis.del(stateKey);
+    }
+    let isNative = false;
+    if (stateRaw) {
+      try {
+        isNative = JSON.parse(stateRaw)?.c === 'capacitor';
+      } catch {
+        // 旧形式など JSON でなければ Web 扱い
+      }
+    }
+
     const unauthorized = () =>
-      c.redirect(`${env.VITE_CLIENT_APP_BASE_URL}/unauthorized`);
+      c.redirect(isNative ? nativeRedirectUrl('unauthorized') : `${env.VITE_CLIENT_APP_BASE_URL}/unauthorized`);
 
     const code = c.req.query('code');
     if (!code) {
@@ -64,6 +82,8 @@ export const registerLoginResultRoutes = (app) => {
 
     await setSessionCookie(c, sessionId);
 
-    return c.redirect(`${env.VITE_CLIENT_APP_BASE_URL}/authorized`);
+    return c.redirect(
+      isNative ? nativeRedirectUrl('authorized', { sid: sessionId }) : `${env.VITE_CLIENT_APP_BASE_URL}/authorized`
+    );
   });
 };

@@ -6,6 +6,7 @@
  * バックグラウンド同期（オフラインキュー再送・共有同期）から参照できるようにする。
  */
 import { BFF_APP_BASE_URL, useAuthStore } from '@/stores/auth.js';
+import { nativeSessionHeaders, setNativeSessionId } from '@/services/native-session.js';
 import { useUserStore } from '@/stores/user.js';
 import { CACHE_KEYS, SYNC_TAGS, deleteCache, registerBackgroundSync, writeCache } from '@/composables/useCache.js';
 import { setTokenRefresher as setCalendarTokenRefresher } from '@/services/google-calendar-api.js';
@@ -28,7 +29,7 @@ let driveTokenRequest = null;
  * @returns {Promise<string|null>} 取得したアクセストークン
  */
 async function requestToken(query = '') {
-  const res = await fetch(`${BFF_APP_BASE_URL}/api/token${query ? `?${query}` : ''}`, { credentials: 'include' });
+  const res = await fetch(`${BFF_APP_BASE_URL}/api/token${query ? `?${query}` : ''}`, { credentials: 'include', headers: nativeSessionHeaders() });
   if (res.ok && res.headers.get('Content-Type')?.startsWith('application/json')) {
     /** @type {{ gAccessToken: string }} */
     const data = await res.json();
@@ -185,7 +186,7 @@ export function useAuth() {
    */
   async function logout() {
     try {
-      const res = await fetch(`${BFF_APP_BASE_URL}/logout`, { method: 'POST', credentials: 'include' });
+      const res = await fetch(`${BFF_APP_BASE_URL}/logout`, { method: 'POST', credentials: 'include', headers: nativeSessionHeaders() });
       if (!res.ok) throw new Error(`Logout failed: ${res.status}`);
       return true;
     } catch (err) {
@@ -193,6 +194,7 @@ export function useAuth() {
       return false;
     } finally {
       authStore.clearTokens();
+      setNativeSessionId(null);
       await deleteCache(CACHE_KEYS.ACCESS_TOKEN);
     }
   }

@@ -1,12 +1,13 @@
 <script setup>
-import { useAuthStore, BFF_APP_BASE_URL } from '@/stores/auth.js';
+import { useAuthStore } from '@/stores/auth.js';
 import IconGoogle from '@/components/icons/IconGoogle.vue';
+import { buildBffAuthUrl } from '@/services/native-session.js';
 
 const authStore = useAuthStore();
 
 /** Google ログインへリダイレクトする */
 function handleLogin() {
-  window.location.href = `${BFF_APP_BASE_URL}/login`;
+  window.location.href = buildBffAuthUrl('/login');
 }
 </script>
 

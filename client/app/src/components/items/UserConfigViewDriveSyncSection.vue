@@ -7,12 +7,13 @@
  */
 import { onMounted, ref } from 'vue';
 import dayjs from '@/services/dayjs.js';
-import { useAuthStore, BFF_APP_BASE_URL } from '@/stores/auth.js';
+import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import { useAuth } from '@/composables/useAuth.js';
 import { useDriveSync } from '@/composables/useDriveSync.js';
 import { CACHE_KEYS, readCache } from '@/composables/useCache.js';
 import IconCloudArrowUp from '@/components/icons/IconCloudArrowUp.vue';
+import { buildBffAuthUrl } from '@/services/native-session.js';
 import IconXMark from '@/components/icons/IconXMark.vue';
 
 const authStore = useAuthStore();
@@ -36,7 +37,7 @@ onMounted(async () => {
 
 /** クラウド同期の有効化（Google OAuth 認証へリダイレクト） */
 function startDriveAuth() {
-  window.location.href = `${BFF_APP_BASE_URL}/auth/drive`;
+  window.location.href = buildBffAuthUrl('/auth/drive');
 }
 
 /** クラウド同期を無効化し、無効化状態を他デバイスへ伝播させてから保存済みの Drive トークンを破棄する */

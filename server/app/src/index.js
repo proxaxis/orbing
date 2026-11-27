@@ -31,8 +31,9 @@ const app = new Hono();
 app.use(
   '*',
   cors({
-    origin: env.VITE_CLIENT_APP_BASE_URL,
+    origin: [env.VITE_CLIENT_APP_BASE_URL, 'https://localhost', 'capacitor://localhost'],
     credentials: true,
+    allowHeaders: ['Content-Type', 'X-Orbit-Session'],
   })
 );
 

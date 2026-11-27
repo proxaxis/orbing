@@ -9,7 +9,7 @@ import { getPushSubscriptionsIndexKey } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { realm } from '@/services/realm.js';
 import { removePushSubscription } from '@/services/push.js';
-import { getSessionIdFromCookie } from '@/services/session.js';
+import { getSessionIdFromRequest } from '@/services/session.js';
 import { errMessage } from '@/services/utils.js';
 
 /**
@@ -17,7 +17,7 @@ import { errMessage } from '@/services/utils.js';
  */
 export const registerLogoutRoutes = (app) => {
   app.post('/logout', async (c) => {
-    const sessionId = await getSessionIdFromCookie(c);
+    const sessionId = await getSessionIdFromRequest(c);
 
     if (sessionId) {
       const session = /** @type {RealmSession | null} */ (

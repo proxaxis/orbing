@@ -9,6 +9,7 @@
  * Google API を代理呼び出しする。クライアントは `GET {BFF}/request/{requestId}`
  * をポーリングし、結果（上流レスポンスのステータス・ヘッダ・ボディ）を取得する。
  */
+import { nativeSessionHeaders } from '@/services/native-session.js';
 
 /** @type {string} BFF サーバのベース URL（未設定時は空文字 = 同一オリジンの相対パス） */
 export const BFF_APP_BASE_URL = (import.meta.env.VITE_BFF_APP_BASE_URL ?? '').replace(/\/$/, '');
@@ -54,7 +55,7 @@ async function pollRequestResult(requestId) {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
 
   while (Date.now() < deadline) {
-    const pollRes = await fetch(pollUrl, { credentials: 'include' });
+    const pollRes = await fetch(pollUrl, { credentials: 'include', headers: nativeSessionHeaders() });
     if (!pollRes.ok) return pollRes;
     /** @type {BffRequestResult} ポーリング結果 */
     const result = await pollRes.json();
@@ -77,7 +78,7 @@ export async function postBffRequest(request) {
   const res = await fetch(`${BFF_APP_BASE_URL}/request`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...nativeSessionHeaders() },
     body: JSON.stringify(request),
   });
   // キュー投入失敗（認証エラー・バリデーションエラー等）はそのまま返す
@@ -102,7 +103,7 @@ export async function postBffRequestBatch(requests) {
   const res = await fetch(`${BFF_APP_BASE_URL}/request`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...nativeSessionHeaders() },
     body: JSON.stringify({ requests }),
   });
   // キュー投入失敗は全リクエストに同じエラーを返す

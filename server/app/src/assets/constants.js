@@ -79,6 +79,22 @@ export const SESSION_COOKIE_OPTIONS = {
   maxAge: SESSION_TTL_SECONDS,
 };
 
+// --- ネイティブクライアント (Capacitor) ---
+// Google OAuth は外部ブラウザで行われるためセッション Cookie が WebView に渡らない。
+// コールバックではカスタムスキームのディープリンクでセッション ID を返し、
+// 以降の API 呼び出しはこのヘッダーでセッションを解決する
+export const NATIVE_APP_SCHEME = 'me.proxaxis.orbit';
+export const NATIVE_SESSION_HEADER = 'X-Orbit-Session';
+/**
+ * ネイティブアプリへのディープリンク URL を生成する
+ * @param {string} path authorized / unauthorized などのホスト部
+ * @param {Record<string, string>} [params]
+ */
+export const nativeRedirectUrl = (path, params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return `${NATIVE_APP_SCHEME}://${path}${query ? `?${query}` : ''}`;
+};
+
 // --- OAuth スコープ ---
 // Google Photos Library API の広範スコープは廃止済みのため、
 // appendonly + appcreateddata + picker の現行スコープを使う

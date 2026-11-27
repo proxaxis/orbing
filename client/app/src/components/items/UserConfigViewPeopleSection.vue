@@ -5,11 +5,12 @@
  * 有効にすると招待先入力やセッションカレンダー追加で連絡先の候補が使える。
  */
 import { onMounted } from 'vue';
-import { useAuthStore, BFF_APP_BASE_URL } from '@/stores/auth.js';
+import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import { useAuth } from '@/composables/useAuth.js';
 import IconUserGroup from '@/components/icons/IconUserGroup.vue';
 import IconXMark from '@/components/icons/IconXMark.vue';
+import { buildBffAuthUrl } from '@/services/native-session.js';
 
 const authStore = useAuthStore();
 const userStore = useUserStore();
@@ -27,7 +28,7 @@ onMounted(async () => {
 
 /** 連絡先連携の有効化（Google OAuth 認証へリダイレクト） */
 function startPeopleAuth() {
-  window.location.href = `${BFF_APP_BASE_URL}/auth/people`;
+  window.location.href = buildBffAuthUrl('/auth/people');
 }
 
 /** 連絡先連携を無効化し、保存済みの People トークンを破棄する */

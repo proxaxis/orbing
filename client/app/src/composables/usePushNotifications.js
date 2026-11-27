@@ -15,6 +15,7 @@
  */
 import dayjs from '@/services/dayjs.js';
 import { BFF_APP_BASE_URL } from '@/stores/auth.js';
+import { nativeSessionHeaders } from '@/services/native-session.js';
 import { serviceWorkerRegistration } from '@/composables/useCache.js';
 
 /** @type {string|null} 取得済みの VAPID 公開鍵（null は未試行） */
@@ -43,7 +44,7 @@ async function fetchVapidPublicKey() {
     return cachedVapidKey;
   }
   try {
-    const res = await fetch(`${BFF_APP_BASE_URL}/api/push/vapid-key`, { credentials: 'include' });
+    const res = await fetch(`${BFF_APP_BASE_URL}/api/push/vapid-key`, { credentials: 'include', headers: nativeSessionHeaders() });
     if (!res.ok) return null;
     const data = await res.json();
     if (typeof data?.publicKey === 'string' && data.publicKey) cachedVapidKey = data.publicKey;
@@ -121,7 +122,7 @@ export async function syncPushSchedule(entries) {
     const res = await fetch(`${BFF_APP_BASE_URL}/api/push/subscriptions`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...nativeSessionHeaders() },
       body: JSON.stringify({ subscription: subscription.toJSON(), notifications }),
     });
     if (!res.ok) {

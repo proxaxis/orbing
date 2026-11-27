@@ -5,6 +5,7 @@
  * URL から取れない名前や住所は BFF `/api/location` のスクレイピングで補完する。
  */
 import { BFF_APP_BASE_URL } from '@/services/bff-request.js';
+import { nativeSessionHeaders } from '@/services/native-session.js';
 
 /**
  * URL スラッグを表示用の名前へ復元する
@@ -91,7 +92,7 @@ export function parseGoogleMapsLink(text) {
  */
 export async function fetchPlaceInfo(url) {
   try {
-    const res = await fetch(`${BFF_APP_BASE_URL}/api/location?url=${encodeURIComponent(url)}`, { credentials: 'include' });
+    const res = await fetch(`${BFF_APP_BASE_URL}/api/location?url=${encodeURIComponent(url)}`, { credentials: 'include', headers: nativeSessionHeaders() });
     if (!res.ok) return null;
     const data = await res.json();
     const name = typeof data?.name === 'string' ? data.name.trim() : '';

@@ -7,6 +7,7 @@ import { AUTH_STATE_TTL_SECONDS, ADDITIONAL_AUTH, getAuthStateKey } from '@/asse
 import { redis } from '@/services/redis.js';
 import { getOAuth2Client } from '@/services/google.js';
 import { getSessionFromCookie } from '@/services/session.js';
+import { getSession } from '@/services/realm.js';
 import { parsePromptParam } from '@/services/utils.js';
 
 /**
@@ -26,7 +27,8 @@ export const registerAuthRoutes = (app) => {
  * @param {AdditionalAuthType} type
  */
 const startAdditionalAuth = (type) => async (/** @type {AppContext} */ c) => {
-  const session = await getSessionFromCookie(c);
+  // ネイティブクライアントは Cookie が無いため sid クエリでもセッションを解決する
+  const session = (await getSessionFromCookie(c)) ?? getSession(c.req.query('sid') ?? '');
 
   // 未ログインの場合はメインのログインフローへリダイレクト
   if (!session) {
@@ -38,11 +40,12 @@ const startAdditionalAuth = (type) => async (/** @type {AppContext} */ c) => {
     return c.text(error, 400);
   }
 
+  const isNative = c.req.query('client') === 'capacitor';
   const cfg = ADDITIONAL_AUTH[type];
   const state = crypto.randomUUID();
   await redis.set(
     getAuthStateKey(state),
-    JSON.stringify({ s: session.id, t: type }),
+    JSON.stringify({ s: session.id, t: type, ...(isNative ? { c: 'capacitor' } : {}) }),
     'EX',
     AUTH_STATE_TTL_SECONDS
   );
