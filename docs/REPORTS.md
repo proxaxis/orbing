@@ -8,3 +8,4 @@ YYYY-MM-DD | <commit> | 概要
 2026-11-27 | 60a7009 | OAuth 検証向けに冗長な calendar.events スコープを MAIN_SCOPES から削除し docs を整合
 2026-11-27 | 8ed4970 | アプリ名を Orbing に変更し client を app.orbing.veruxen.com, website を orbing.veruxen.com の Workers カスタムドメインへデプロイ
 2026-11-27 | adb263a | logo/ に Penpot からの PNG/SVG 書き出しを追加, docs/TASK.md と環境ドキュメント, tools/emu.sh を追加
+2026-11-27 | e91b3ad | logo/ 正本から client/website のアイコン・OGP・favicon を差し替えて両 Worker へ再デプロイ
