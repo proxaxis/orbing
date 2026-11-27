@@ -61,7 +61,7 @@ export default defineConfig((ctx) => {
       extendViteConf(viteConf) {
         // v1 の vite.config.js 相当の dev サーバ設定を引き継ぐ
         viteConf.server = viteConf.server || {}
-        viteConf.server.allowedHosts = [...(viteConf.server.allowedHosts ?? []), 'orbit.proxaxis.me']
+        viteConf.server.allowedHosts = [...(viteConf.server.allowedHosts ?? []), 'app.orbing.veruxen.com']
         if (ctx.dev) {
           viteConf.server.headers = { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
         }

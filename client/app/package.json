@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "Orbit Calendar client (Quasar)",
+  "description": "Orbing client (Quasar)",
   "keywords": [
     "quasar",
     "quasar-app",
@@ -54,6 +54,6 @@
   "engines": {
     "node": ">= 26 || ^24 || ^22.12"
   },
-  "productName": "Orbit Calendar",
+  "productName": "Orbing",
   "productDescription": "Unify Your Tasks and Time. Execute with Focus."
 }

@@ -14,7 +14,7 @@ export default defineConfig({
   }),
   integrations: [vue()],
   server: {
-    allowedHosts: ['orbit.proxaxis.me', 'doc.orbit.proxaxis.me', 'doc-orbit.proxaxis.me', 'docs-orbit.proxaxis.me'],
+    allowedHosts: ['orbing.veruxen.com', 'app.orbing.veruxen.com'],
     host: true,
     port: isProduction ? 14321 : 4321,
   },
