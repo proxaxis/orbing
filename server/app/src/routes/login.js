@@ -4,7 +4,7 @@
  * ?client=capacitor を指定すると state にクライアント種別を保持し、
  * コールバックでネイティブアプリへのディープリンクに振り分ける
  */
-import { MAIN_SCOPES, AUTH_STATE_TTL_SECONDS, getAuthStateKey } from '@/assets/constants.js';
+import { MAIN_SCOPES, AUTH_STATE_TTL_SECONDS, getAuthStateKey, redirectUriForHost } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { getOAuth2Client } from '@/services/google.js';
 import { parsePromptParam } from '@/services/utils.js';
@@ -19,7 +19,7 @@ export const registerLoginRoutes = (app) => {
       return c.text(error, 400);
     }
 
-    const oauthClient = getOAuth2Client();
+    const oauthClient = getOAuth2Client(redirectUriForHost(c.req.header('host'), '/login-result'));
 
     // ネイティブクライアントはコールバック後にディープリンクでアプリへ戻すため、
     // state にクライアント種別を保持して /login-result で判別する

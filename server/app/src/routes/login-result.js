@@ -9,7 +9,7 @@ import { getOAuth2Client, getGoogleUserId } from '@/services/google.js';
 import { getSessionFromCookie, setSessionCookie } from '@/services/session.js';
 import { errMessage } from '@/services/utils.js';
 import { redis } from '@/services/redis.js';
-import { getAuthStateKey, nativeRedirectUrl } from '@/assets/constants.js';
+import { getAuthStateKey, nativeRedirectUrl, clientBaseUrlFor, redirectUriForHost } from '@/assets/constants.js';
 
 /**
  * @param {AppHono} app
@@ -32,15 +32,17 @@ export const registerLoginResultRoutes = (app) => {
       }
     }
 
+    const host = c.req.header('host');
+    const clientBaseUrl = clientBaseUrlFor(host);
     const unauthorized = () =>
-      c.redirect(isNative ? nativeRedirectUrl('unauthorized') : `${env.VITE_CLIENT_APP_BASE_URL}/unauthorized`);
+      c.redirect(isNative ? nativeRedirectUrl('unauthorized') : `${clientBaseUrl}/unauthorized`);
 
     const code = c.req.query('code');
     if (!code) {
       return unauthorized();
     }
 
-    const client = getOAuth2Client();
+    const client = getOAuth2Client(redirectUriForHost(host, '/login-result'));
     let tokens;
     try {
       ({ tokens } = await client.getToken(code));
@@ -83,7 +85,7 @@ export const registerLoginResultRoutes = (app) => {
     await setSessionCookie(c, sessionId);
 
     return c.redirect(
-      isNative ? nativeRedirectUrl('authorized', { sid: sessionId }) : `${env.VITE_CLIENT_APP_BASE_URL}/authorized`
+      isNative ? nativeRedirectUrl('authorized', { sid: sessionId }) : `${clientBaseUrl}/authorized`
     );
   });
 };

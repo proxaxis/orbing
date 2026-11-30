@@ -95,6 +95,32 @@ export const nativeRedirectUrl = (path, params = {}) => {
   return `${NATIVE_APP_SCHEME}://${path}${query ? `?${query}` : ''}`;
 };
 
+// --- 旧ドメイン互換 ---
+// bff-orbit.proxaxis.me に残存する旧クライアント (PWA 含む) からのアクセスを
+// 一時的に受け付ける。OAuth コールバックとログイン後の戻り先は旧クライアント側を使う
+/** @type {Record<string, { clientBaseUrl: string }>} */
+export const LEGACY_BFF_HOSTS = {
+  'bff-orbit.proxaxis.me': {
+    clientBaseUrl: 'https://orbit.proxaxis.me',
+  },
+};
+/**
+ * リクエストホストに応じたクライアントアプリのベース URL を返す
+ * @param {string | undefined} host
+ * @returns {string}
+ */
+export const clientBaseUrlFor = (host) =>
+  (host && LEGACY_BFF_HOSTS[host]?.clientBaseUrl) || env.VITE_CLIENT_APP_BASE_URL;
+/**
+ * リクエストホストに応じた OAuth コールバック URI を返す。
+ * 旧ドメイン経由の OAuth は GCP に登録済みの旧コールバック URI を使う
+ * @param {string | undefined} host
+ * @param {string} path '/login-result' や '/enable'
+ * @returns {string}
+ */
+export const redirectUriForHost = (host, path) =>
+  `https://${LEGACY_BFF_HOSTS[host ?? ''] ? host : new URL(env.GOOGLE_REDIRECT_URI_AUTH).host}${path}`;
+
 // --- OAuth スコープ ---
 // Google Photos Library API の広範スコープは廃止済みのため、
 // appendonly + appcreateddata + picker の現行スコープを使う

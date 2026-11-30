@@ -3,7 +3,7 @@
  * 既存セッションに各権限を追加するため Google の OAuth 認証画面へ
  * リダイレクトする（コールバックは共通で /enable）
  */
-import { AUTH_STATE_TTL_SECONDS, ADDITIONAL_AUTH, getAuthStateKey } from '@/assets/constants.js';
+import { AUTH_STATE_TTL_SECONDS, ADDITIONAL_AUTH, getAuthStateKey, redirectUriForHost } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { getOAuth2Client } from '@/services/google.js';
 import { getSessionFromCookie } from '@/services/session.js';
@@ -50,7 +50,7 @@ const startAdditionalAuth = (type) => async (/** @type {AppContext} */ c) => {
     AUTH_STATE_TTL_SECONDS
   );
 
-  const client = getOAuth2Client(cfg.redirectUri());
+  const client = getOAuth2Client(redirectUriForHost(c.req.header('host'), '/enable'));
 
   const authUrl = client.generateAuthUrl({
     access_type: 'offline',

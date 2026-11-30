@@ -4,11 +4,12 @@
  * OAuthGrant をセッションのユーザに紐づけて upsert する
  */
 import {
-  env,
   ADDITIONAL_AUTH,
   ADDITIONAL_AUTH_TYPES,
   getAuthStateKey,
   nativeRedirectUrl,
+  clientBaseUrlFor,
+  redirectUriForHost,
 } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { getSession, upsertGrant } from '@/services/realm.js';
@@ -53,8 +54,10 @@ export const registerEnableRoutes = (app) => {
     }
     const grantType = /** @type {AdditionalAuthType} */ (type);
 
+    const host = c.req.header('host');
+    const clientBaseUrl = clientBaseUrlFor(host);
     const redirectTo = (/** @type {string} */ path) =>
-      c.redirect(isNative ? nativeRedirectUrl(path, { t: grantType }) : `${env.VITE_CLIENT_APP_BASE_URL}/${path}?t=${grantType}`);
+      c.redirect(isNative ? nativeRedirectUrl(path, { t: grantType }) : `${clientBaseUrl}/${path}?t=${grantType}`);
 
     // code / state がない場合（ユーザーが同意を拒否した場合等）もフロントへ戻す
     const session = sessionId ? getSession(sessionId) : null;
@@ -67,7 +70,7 @@ export const registerEnableRoutes = (app) => {
 
     try {
       const cfg = ADDITIONAL_AUTH[grantType];
-      const client = getOAuth2Client(cfg.redirectUri());
+      const client = getOAuth2Client(redirectUriForHost(host, '/enable'));
       const { tokens } = await client.getToken(code);
 
       upsertGrant(session.userId, grantType, {
