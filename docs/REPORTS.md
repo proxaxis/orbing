@@ -15,3 +15,4 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-11-27 `2cac4d6` Android ネイティブ対応: OAuth を外部ブラウザで行いコールバックを me.proxaxis.orbit:// ディープリンクでアプリへ戻す構成に変更. BFF は client=capacitor の state 振り分け + X-Orbit-Session ヘッダー認証 + https://localhost の CORS 許可, client は native-session.js でセッション保持・ヘッダー注入・appUrlOpen 処理. Android アイコンを logo/ 正本から全密度生成 (背景 #FF3434)
 - 2026-11-27 `06dd740` ネイティブ同期不具合修正: OAuth ディープリンク復帰時に目的画面へ移してリロード (未認証 bootstrap の残留解消), event-sync-worker へ postMessage 経由でセッション ID を注入 (Worker 内の X-Orbit-Session 欠落による書き込み 401 解消)
 - 2026-11-30 `b9d8af8` bff-orbit.proxaxis.me 暫定対応: Host 別のクライアント base/redirect_uri 切替 (旧クライアントは orbit.proxaxis.me へ戻す), CORS に旧オリジン追加, orbit-bff トンネル ingress に旧ホスト追加
+- 2026-12-01 `5c86b7d` Android applicationId / deep link スキームを `me.proxaxis.orbit` から `com.veruxen.orbing.app` に変更 (capacitor.config.js, build.gradle, Java パッケージ移動, intent-filter, strings.xml, BFF `NATIVE_APP_SCHEME`, native-session.js を統一). BFF 再デプロイ済み. debug APK 再ビルド済み.
