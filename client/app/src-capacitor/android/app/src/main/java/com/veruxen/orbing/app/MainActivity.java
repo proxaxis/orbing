@@ -1,4 +1,4 @@
-package me.proxaxis.orbit;
+package com.veruxen.orbing.app;
 
 import com.getcapacitor.BridgeActivity;
 

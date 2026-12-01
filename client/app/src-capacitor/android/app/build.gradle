@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "me.proxaxis.orbit"
+    namespace = "com.veruxen.orbing.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "me.proxaxis.orbit"
+        applicationId "com.veruxen.orbing.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

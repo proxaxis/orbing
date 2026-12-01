@@ -8,7 +8,7 @@ import { isNativeApp, handleNativeDeepLink } from '@/services/native-session.js'
  * - アクセス解析(GTM/GA4, 未設定時は no-op)
  * - バックグラウンド処理(通知・オフラインキュー・共有同期)を担う Service Worker の登録
  *   (ネイティブでは SW が使えないためスキップ)
- * - ネイティブでは OAuth コールバックのディープリンク (me.proxaxis.orbit://) を
+ * - ネイティブでは OAuth コールバックのディープリンク (com.veruxen.orbing.app://) を
  *   受け取ってセッションを保存する。Web はログイン後にページ全体が再読込される
  *   ため bootstrap が認証済み状態で走るが、ネイティブは起動済みアプリへ戻るだけなので
  *   同じく再読込して bootstrap をやり直す

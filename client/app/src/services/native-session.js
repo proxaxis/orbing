@@ -1,7 +1,7 @@
 /**
  * Capacitor ネイティブアプリ向けのセッション管理。
  * Google OAuth は外部ブラウザで行われるためセッション Cookie が WebView に渡らない。
- * BFF はコールバックで me.proxaxis.orbit:// ディープリンク経由のセッション ID を返し、
+ * BFF はコールバックで com.veruxen.orbing.app:// ディープリンク経由のセッション ID を返し、
  * 以降の API 呼び出しは X-Orbit-Session ヘッダーで認証する
  */
 
@@ -73,14 +73,14 @@ export const buildBffAuthUrl = (path) => {
 };
 
 /**
- * me.proxaxis.orbit:// ディープリンクを解釈して画面遷移とセッション保存を行う。
+ * com.veruxen.orbing.app:// ディープリンクを解釈して画面遷移とセッション保存を行う。
  * appUrlOpen イベントやコールドスタートの launch URL から呼ぶ
  * @param {string} url
  */
 export const handleNativeDeepLink = (url) => {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'me.proxaxis.orbit:') return;
+    if (parsed.protocol !== 'com.veruxen.orbing.app:') return;
     const sessionId = parsed.searchParams.get('sid');
     if (sessionId) setNativeSessionId(sessionId);
     const path = parsed.hostname === 'unauthorized' ? '/unauthorized' : '/authorized';

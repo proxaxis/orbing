@@ -27,7 +27,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="me.proxaxis.orbit" />
+                <data android:scheme="com.veruxen.orbing.app" />
             </intent-filter>
 
         </activity>

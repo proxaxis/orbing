@@ -83,7 +83,7 @@ export const SESSION_COOKIE_OPTIONS = {
 // Google OAuth は外部ブラウザで行われるためセッション Cookie が WebView に渡らない。
 // コールバックではカスタムスキームのディープリンクでセッション ID を返し、
 // 以降の API 呼び出しはこのヘッダーでセッションを解決する
-export const NATIVE_APP_SCHEME = 'me.proxaxis.orbit';
+export const NATIVE_APP_SCHEME = 'com.veruxen.orbing.app';
 export const NATIVE_SESSION_HEADER = 'X-Orbit-Session';
 /**
  * ネイティブアプリへのディープリンク URL を生成する

@@ -1,6 +1,6 @@
 const { defineCapacitorConfig } = require('@quasar/app-vite/capacitor');
 
 module.exports = defineCapacitorConfig({
-  appId: 'me.proxaxis.orbit',
+  appId: 'com.veruxen.orbing.app',
   appName: 'Orbing'
 });
