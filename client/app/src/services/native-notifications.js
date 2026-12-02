@@ -192,7 +192,7 @@ export async function cancelAllNativeNotifications() {
 
 /**
  * 通知タップ時のハンドラを登録する
- * @param {(url: string) => void} onOpen 通知の extra.url を受け取るコールバック
+ * @param {(url: string) => void} onOpen 通知の遷移先パス（先頭 '/' 付き）を受け取るコールバック
  * @returns {Promise<void>}
  */
 export async function initNativeNotificationActions(onOpen) {
@@ -201,6 +201,7 @@ export async function initNativeNotificationActions(onOpen) {
   await ensureNotificationChannels();
   await local.addListener('localNotificationActionPerformed', (/** @type {any} */ action) => {
     const url = action?.notification?.extra?.[EXTRA_URL_KEY];
-    if (typeof url === 'string' && url) onOpen(url);
+    // extra.url は生産者によって先頭 '/' の有無が異なるため正規化してから渡す
+    if (typeof url === 'string' && url) onOpen(`/${url.replace(/^\/+/, '')}`);
   });
 }

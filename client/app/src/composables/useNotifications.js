@@ -411,8 +411,8 @@ export function initEventNotifications() {
     rescheduleNotifications();
   });
   if (nativeNotificationsSupported()) {
-    // 通知タップでイベント詳細を開く（extra.url はルータパス）
-    initNativeNotificationActions((url) => router.push(`/${url}`));
+    // 通知タップでイベント詳細を開く（url は先頭 '/' 付きのルータパスに正規化済み）
+    initNativeNotificationActions((url) => router.push(url));
     refreshNotificationPermission().then(() => rescheduleNotifications());
   } else {
     // 既に通知許可済みならモバイル向けのプッシュ購読を確保する
