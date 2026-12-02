@@ -16,3 +16,4 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-11-27 `06dd740` ネイティブ同期不具合修正: OAuth ディープリンク復帰時に目的画面へ移してリロード (未認証 bootstrap の残留解消), event-sync-worker へ postMessage 経由でセッション ID を注入 (Worker 内の X-Orbit-Session 欠落による書き込み 401 解消)
 - 2026-11-30 `b9d8af8` bff-orbit.proxaxis.me 暫定対応: Host 別のクライアント base/redirect_uri 切替 (旧クライアントは orbit.proxaxis.me へ戻す), CORS に旧オリジン追加, orbit-bff トンネル ingress に旧ホスト追加
 - 2026-12-01 `5c86b7d` Android applicationId / deep link スキームを `me.proxaxis.orbit` から `com.veruxen.orbing.app` に変更 (capacitor.config.js, build.gradle, Java パッケージ移動, intent-filter, strings.xml, BFF `NATIVE_APP_SCHEME`, native-session.js を統一). BFF 再デプロイ済み. debug APK 再ビルド済み.
+- 2026-12-02 `db5282e` 起動時のカレンダー初回表示を高速化: `fetchToken` の BFF 往復と並行してキャッシュ済みカレンダーを読み込み (ファーストビューがトークン待ちにブロックされなくなった), トークン確定後に一覧最新化 + `notifyEventDataChanged` で予定再取得. `getStoredEvents` の同時呼び出し共有で起動時の IndexedDB 全件読み出し・Dayjs 変換を 1 回に集約. Web 版デプロイ済み (orbit-client `2830ce94`), debug APK 再ビルド済み.
