@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import { useAuth, initApiClients } from '@/composables/useAuth.js';
 import { useCalendars } from '@/composables/useCalendars.js';
-import { initEventSync } from '@/composables/useEvents.js';
+import { initEventSync, notifyEventDataChanged } from '@/composables/useEvents.js';
 import { initTasks } from '@/composables/useTasks.js';
 import { initEventNotifications, rescheduleNotifications } from '@/composables/useNotifications.js';
 import { initRemoteChangeSync, checkRemoteChanges } from '@/composables/useRemoteSync.js';
@@ -139,12 +139,20 @@ export function useAppBootstrap() {
     userStore.hasCoarsePointer = mCoarsePointerQuery.matches;
     mCoarsePointerQuery.addEventListener('change', handleCoarsePointerChange);
 
-    // Google ログイン状態の確認とトークンの取得（オフライン起動時はスキップしてキャッシュを使う）
-    const token = userStore.isOffline ? null : await auth.fetchToken();
+    // Google ログイン状態の確認とトークンの取得（オフライン起動時はスキップしてキャッシュを使う）。
+    // トークン取得のネットワーク待ちと並行してキャッシュ済みカレンダーを読み込み、
+    // ファーストビューの描画を早める
+    const tokenPromise = userStore.isOffline ? Promise.resolve(null) : auth.fetchToken();
     // キャッシュ済みカレンダーを先に読み込む。トークン有無に関わらず呼び、
     // オフライン・未認証時は loadCalendars 側がキャッシュのみで早期 return する
     await calendars.loadCalendars();
+    const token = await tokenPromise;
     if (token) {
+      // トークン確定後にカレンダー一覧を最新化し、表示中の予定も取り直させる。
+      // 一覧に差分が無くても予定は必ず再取得する（起動時のキャッシュ表示はトークン未確定で
+      // API フェッチをスキップしているため）
+      await calendars.loadCalendars();
+      notifyEventDataChanged();
       if (userStore.usePhotoSharing) auth.ensurePhotoToken();
       if (userStore.usePeopleApi) auth.ensurePeopleToken();
       // Drive 同期: リモートを取り込んでから設定変更の監視を開始する

@@ -16,17 +16,30 @@ import { CACHE_KEYS, readCache, writeCache } from '@/composables/useCache.js';
  * @property {Object} [body] イベントのペイロード（create/updateの場合）
  */
 
+/** @type {Promise<any[]>|null} 進行中の保存イベント読み出し（同時呼び出しの重複読み出しをまとめる） */
+let storedEventsReadInFlight = null;
+
 /**
  * オフライン保存されたイベントを読み込む。日時は Dayjs に復元する。
+ * 同時呼び出しは進行中の読み出しを共有する（起動時にカレンダー数×月数の
+ * 全件読み出し・Dayjs 変換が重ならないようにするため）
  * @returns {Promise<any[]>}
  */
-export async function getStoredEvents() {
-  const events = await readCache(CACHE_KEYS.EVENTS, []);
-  return events.map((/** @type {any} */ evt) => ({
-    ...evt,
-    startDateTime: dayjs(evt.startDateTime),
-    endDateTime: dayjs(evt.endDateTime),
-  }));
+export function getStoredEvents() {
+  if (!storedEventsReadInFlight) {
+    storedEventsReadInFlight = readCache(CACHE_KEYS.EVENTS, [])
+      .then((events) =>
+        events.map((/** @type {any} */ evt) => ({
+          ...evt,
+          startDateTime: dayjs(evt.startDateTime),
+          endDateTime: dayjs(evt.endDateTime),
+        })),
+      )
+      .finally(() => {
+        storedEventsReadInFlight = null;
+      });
+  }
+  return storedEventsReadInFlight;
 }
 
 /**
