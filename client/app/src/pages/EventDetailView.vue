@@ -135,8 +135,8 @@ const reminderMinutesList = computed(() => {
 
 /** @param {number} minutes @returns {string} 通知タイミングの表示文字列 */
 function formatReminderMinutes(minutes) {
-  if (minutes % 1440 === 0) return `${minutes / 1440}日前`;
-  if (minutes % 60 === 0) return `${minutes / 60}時間前`;
+  if (minutes > 0 && minutes % 1440 === 0) return `${minutes / 1440}日前`;
+  if (minutes > 0 && minutes % 60 === 0) return `${minutes / 60}時間前`;
   return `${minutes}分前`;
 }
 
