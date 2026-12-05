@@ -6,7 +6,7 @@ module.exports = defineCapacitorConfig({
   plugins: {
     LocalNotifications: {
       smallIcon: 'ic_notification',
-      iconColor: '#1976d2'
+      iconColor: '#ff3434'
     }
   }
 });
