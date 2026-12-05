@@ -786,8 +786,8 @@ onMounted(async () => {
         description: originalEvent.value?.description ?? '',
         location: originalEvent.value?.location ?? '',
         privacyNote: originalEvent.value?.raw?.extendedProperties?.private?.privacyNote ?? '',
-        // 複製は元カレンダーへの書き込み権限がない場合があるため、常にデフォルトカレンダーを保存先にする
-        calendarId: props.clone ? initialCalendarId.value : (originalEvent.value?.calendarId ?? initialCalendarId.value),
+        // 複製は元カレンダーへの書き込み権限がない場合があるため、書き込み可能な場合のみ元カレンダーを初期選択にする
+        calendarId: props.clone && !calendarStore.listWritableCalendars.some((calendar) => calendar.id === originalEvent.value?.calendarId) ? initialCalendarId.value : (originalEvent.value?.calendarId ?? initialCalendarId.value),
         icon: originalEvent.value?.icon ?? '',
         isAllDay: !!originalEvent.value?.isAllDay,
         startDateTime: originalEvent.value?.startDateTime,
