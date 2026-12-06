@@ -39,3 +39,17 @@
 
 - 表示名は `Orbing` 単体か `Orbing Calendar` か
 - ドメインを `orbing.proxaxis.me` に変えるか残すか
+
+## "特別な日" カレンダー周辺の残タスク
+
+### Contacts の誕生日が Google カレンダーへ反映されるのを確認する (2026-12-06 時点で未反映)
+
+ユーザーが Google Contacts に誕生日を登録したが, Google カレンダー Web にもまだ出ていない. 連絡先→誕生日カレンダーの自動生成は数分〜数時間の遅延があるので, 時間を置いて Google カレンダー Web で再確認する. Google 側に出ればアプリにも差分同期で現れる想定 (`eventTypes=birthday` で誕生日・記念日・カスタム日を全て取得済み).
+
+### 生まれ年が分かる場合に年齢 (回数) を表示する
+
+要望: 誕生日イベントで生まれ年が分かるなら年齢を表示したい.
+
+- `birthdayProperties.type` が `birthday` → "N歳", `anniversary`/`custom` → "N回目" の表示が考えられる
+- 年の算出元: マスターイベントの DTSTART (`raw.start.date`) は生年月日になるはず (要検証. `singleEvents=false` の月フェッチでマスターが取れる). インスタンス側には DTSTART 年が残らない可能性があるため, 年が不明な場合 (`type` から推定不能 or 年が非現実的) は非表示にする
+- 表示先候補: `EventDetailView` の日付行 `dateText.duration` 付近 (現状 `birthdayProperties.type` はデバッグ AccordionMenu 内にのみ表示)

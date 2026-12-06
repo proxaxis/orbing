@@ -23,6 +23,7 @@ vi.mock('@/composables/useCache.js', () => ({
 // Capacitor LocalNotifications プラグインのモック
 const localNotificationsMock = {
   createChannel: vi.fn(async () => {}),
+  deleteChannel: vi.fn(async () => {}),
   checkPermissions: vi.fn(async () => ({ display: 'granted' })),
   requestPermissions: vi.fn(async () => ({ display: 'granted' })),
   getPending: vi.fn(async () => ({ notifications: [] })),
@@ -86,6 +87,8 @@ describe('syncNativeNotifications', () => {
     await syncNativeNotifications([entry], format);
     const channelIds = localNotificationsMock.createChannel.mock.calls.map(([channel]) => channel.id);
     expect(channelIds).toEqual(expect.arrayContaining(['events', 'tasks', 'announce']));
+    // プラグインが起動時に作る Default チャンネルは削除される
+    expect(localNotificationsMock.deleteChannel).toHaveBeenCalledWith({ id: 'default' });
     expect(localNotificationsMock.schedule).toHaveBeenCalledTimes(1);
     const n = localNotificationsMock.schedule.mock.calls[0][0].notifications[0];
     expect(n.id).toBe(nativeNotificationId(entry.key));

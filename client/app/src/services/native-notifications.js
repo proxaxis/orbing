@@ -46,6 +46,8 @@ async function ensureNotificationChannels() {
     await local.createChannel({ id: NOTIFICATION_CHANNEL_EVENTS, name: '予定', description: '予定開始前のリマインダー通知', importance: 4 });
     await local.createChannel({ id: NOTIFICATION_CHANNEL_TASKS, name: 'タスク', description: 'タスクの開始時刻通知と日次ダイジェスト', importance: 4 });
     await local.createChannel({ id: NOTIFICATION_CHANNEL_ANNOUNCE, name: 'お知らせ', description: 'アプリからの一般的なお知らせ', importance: 3 });
+    // プラグインが起動時に作る未使用の Default チャンネルは設定画面に出ないよう削除する
+    await local.deleteChannel({ id: 'default' });
     channelsCreated = true;
   } catch (error) {
     console.warn('Notification channel creation failed.', error);
