@@ -46,3 +46,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-06 `f782913` リリース名とリリースノート (1.0) を docs/RELEASE_NOTES.md に作成
 
 - 2026-12-06 `4b8cbb1` GET /api/grants 新設 + 設定画面へ Google API 認可状況を反映 (認可済み/未認可・トークン整合)
+
+- 2026-12-06 `ead8b2c` versionCode を 2 に更新して AAB を再ビルド (docs/store/orbing-release-1.0-vc2.aab)
