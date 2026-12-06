@@ -44,3 +44,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-06 `93095cc` リリース用 AAB の署名設定を追加 (keystore.properties 経由, 鍵は ~/.secrets 保管)
 
 - 2026-12-06 `f782913` リリース名とリリースノート (1.0) を docs/RELEASE_NOTES.md に作成
+
+- 2026-12-06 `4b8cbb1` GET /api/grants 新設 + 設定画面へ Google API 認可状況を反映 (認可済み/未認可・トークン整合)
