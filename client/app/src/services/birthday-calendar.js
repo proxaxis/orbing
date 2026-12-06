@@ -59,3 +59,17 @@ export function isBirthdayCalendarEntry(calendar) {
 export function eventsQueryForCalendar(gCalendarId, query = {}) {
   return isBirthdayCalendarId(gCalendarId) ? { ...query, eventTypes: ['birthday'] } : query;
 }
+
+/**
+ * events.list の実際の取得先カレンダー ID を返す。
+ * 連絡先同期の誕生日イベントは新形式のアカウントでは誕生日カレンダーではなく
+ * primary カレンダー上に生成されるため、仮想エントリ（birthday フラグ付き）は
+ * primary を取得元に使う。calendarList 由来の実エントリは自身の ID のまま。
+ * @param {GoogleCalendarListEntry|string|undefined} calendar カレンダーエントリまたは ID
+ * @returns {string|undefined} events.list に渡すカレンダー ID
+ */
+export function eventsFetchCalendarId(calendar) {
+  const id = typeof calendar === 'string' ? calendar : calendar?.id;
+  const isVirtual = typeof calendar === 'object' && calendar?.birthday === true;
+  return isBirthdayCalendarId(id) && isVirtual ? 'primary' : id;
+}

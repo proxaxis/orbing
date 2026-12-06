@@ -17,7 +17,7 @@ import { getStoredEvents, processEventOperations, readEventOperations, removeSto
 import { runEventOperation } from '@/services/event-sync-worker.js';
 import { parseEventTags, stripTagsFromDescription } from '@/services/event-tags.js';
 import { isCustomHolidayEvent } from '@/services/custom-holidays.js';
-import { eventsQueryForCalendar } from '@/services/birthday-calendar.js';
+import { eventsFetchCalendarId, eventsQueryForCalendar, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
 import { needsTaskPrivacyFix } from '@/services/task-events.js';
 
 /** @type {boolean} オフライン同期の初期化済みフラグ */
@@ -214,7 +214,11 @@ export function useEvents() {
     try {
       results = await gCalAPI.listEventsBatch(
         authStore.token,
-        targets.map(({ gCalId }) => ({ calendarId: gCalId, query: { ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } })),
+        targets.map(({ gCalId }) => {
+          // 誕生日カレンダーの仮想エントリはイベント本体が primary 上にあるため取得先を差し替える
+          const entry = calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalId);
+          return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
+        }),
       );
     } catch (error) {
       // バッチ自体の失敗（BFF 到達不可など）はローカル表示分だけで続行する
@@ -229,7 +233,12 @@ export function useEvents() {
         return;
       }
       const calendarColor = calendarStore.getCalendarColor(gCalId);
-      const fetched = result.items.map((/** @type {GoogleCalendarEvent} */ evt) => toHandyEvent(evt, gCalId, calendarColor)).filter((event) => !isRecentlyRemovedEvent(event));
+      // 誕生日イベントは「特別な日」カレンダーの表示対象として一元管理するため、
+      // 本体が置かれている他カレンダー（primary など）の一覧からは除く
+      const fetched = result.items
+        .filter((/** @type {GoogleCalendarEvent} */ evt) => isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday')
+        .map((/** @type {GoogleCalendarEvent} */ evt) => toHandyEvent(evt, gCalId, calendarColor))
+        .filter((event) => !isRecentlyRemovedEvent(event));
       // タスクの非公開固定が入る前に作られたイベントを修復する。
       // 一覧・保存データへ先に反映し、PATCH が失敗した場合は次回取得で実状態に戻る
       for (const event of fetched) {
@@ -617,7 +626,7 @@ export function useEvents() {
     try {
       results = await gCalAPI.listEventsBatch(
         authStore.token,
-        calendarStore.list.map((/** @type {any} */ cal) => ({ calendarId: cal.id, query: eventsQueryForCalendar(cal.id, { q: query, singleEvents: true }) })),
+        calendarStore.list.map((/** @type {any} */ cal) => ({ calendarId: eventsFetchCalendarId(cal), query: eventsQueryForCalendar(cal.id, { q: query, singleEvents: true }) })),
       );
     } catch (error) {
       console.warn('Event search failed.', error);
@@ -631,6 +640,8 @@ export function useEvents() {
       const gCalId = calendarStore.list[index].id;
       const calendarColor = calendarStore.getCalendarColor(gCalId);
       result.items.forEach((/** @type {GoogleCalendarEvent} */ evt) => {
+        // 誕生日イベントは「特別な日」カレンダー側の検索結果で拾うため他カレンダーからは除く
+        if (!isBirthdayCalendarId(gCalId) && evt.eventType === 'birthday') return;
         const handy = toHandyEvent(evt, gCalId, calendarColor);
         if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);
       });

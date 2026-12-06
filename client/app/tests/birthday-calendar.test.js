@@ -32,8 +32,9 @@ vi.mock('@/services/event-offline.js', () => ({
 }));
 vi.mock('@/services/event-sync-worker.js', () => ({ runEventOperation: vi.fn() }));
 
-const { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_ENTRY, isBirthdayCalendarId, eventsQueryForCalendar } = await import('@/services/birthday-calendar.js');
+const { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_ENTRY, isBirthdayCalendarId, eventsQueryForCalendar, eventsFetchCalendarId } = await import('@/services/birthday-calendar.js');
 const { useCalendarStore } = await import('@/stores/calendar.js');
+const { useEventStore } = await import('@/stores/event.js');
 const { useUserStore } = await import('@/stores/user.js');
 const { useEvents } = await import('@/composables/useEvents.js');
 
@@ -47,6 +48,14 @@ describe('isBirthdayCalendarId / eventsQueryForCalendar', () => {
   it('誕生日カレンダーには eventTypes=birthday を付与し、他カレンダーには付けない', () => {
     expect(eventsQueryForCalendar(BIRTHDAY_CALENDAR_ID, { timeMin: 'x' })).toEqual({ timeMin: 'x', eventTypes: ['birthday'] });
     expect(eventsQueryForCalendar('other@example.com', { timeMin: 'x' })).toEqual({ timeMin: 'x' });
+  });
+
+  it('仮想の誕生日カレンダーは primary を取得先にし、実エントリと他カレンダーは自身を使う', () => {
+    // 連絡先同期の誕生日イベントは新形式アカウントでは primary カレンダー上に生成される
+    expect(eventsFetchCalendarId(BIRTHDAY_CALENDAR_ENTRY)).toBe('primary');
+    expect(eventsFetchCalendarId({ id: BIRTHDAY_CALENDAR_ID, summary: 'Birthdays' })).toBe(BIRTHDAY_CALENDAR_ID);
+    expect(eventsFetchCalendarId(BIRTHDAY_CALENDAR_ID)).toBe(BIRTHDAY_CALENDAR_ID);
+    expect(eventsFetchCalendarId('own@example.com')).toBe('own@example.com');
   });
 });
 
@@ -126,9 +135,69 @@ describe('誕生日イベントの取得クエリ', () => {
 
     expect(mocks.listEventsBatch).toHaveBeenCalledTimes(1);
     const targets = mocks.listEventsBatch.mock.calls[0][1];
-    const birthdayTarget = targets.find((target) => target.calendarId === BIRTHDAY_CALENDAR_ID);
+    // 仮想エントリは primary 上のイベントを eventTypes=birthday で取得する
+    const birthdayTarget = targets.find((target) => target.query.eventTypes?.includes('birthday'));
     const normalTarget = targets.find((target) => target.calendarId === 'own@example.com');
+    expect(birthdayTarget.calendarId).toBe('primary');
     expect(birthdayTarget.query.eventTypes).toEqual(['birthday']);
     expect(normalTarget.query.eventTypes).toBeUndefined();
+  });
+
+  it('実エントリの誕生日カレンダーは自身の ID を取得先にする', async () => {
+    const calendarStore = useCalendarStore();
+    calendarStore.setCalendars([
+      { id: 'own@example.com', summary: '自分', primary: true, accessRole: 'owner' },
+      { id: BIRTHDAY_CALENDAR_ID, summary: 'Birthdays', accessRole: 'reader' },
+    ]);
+    const events = useEvents();
+
+    await events.searchEvents('誕生日');
+
+    const targets = mocks.listEventsBatch.mock.calls[0][1];
+    const birthdayTarget = targets.find((target) => target.query.eventTypes?.includes('birthday'));
+    expect(birthdayTarget.calendarId).toBe(BIRTHDAY_CALENDAR_ID);
+  });
+
+  it('検索結果では他カレンダー上の誕生日イベントを除き、誕生日カレンダー側で拾う', async () => {
+    const calendarStore = useCalendarStore();
+    calendarStore.setCalendars([{ id: 'own@example.com', summary: '自分', primary: true, accessRole: 'owner' }]);
+    const birthdayRaw = { id: 'bday-1', summary: '誕生日', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { date: '2025-11-22' }, end: { date: '2025-11-23' }, eventType: 'birthday' };
+    const normalRaw = { id: 'evt-1', summary: '会議', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { dateTime: '2025-11-22T10:00:00+09:00' }, end: { dateTime: '2025-11-22T11:00:00+09:00' } };
+    mocks.listEventsBatch.mockImplementation(async (_token, requests) => requests.map((req) => ({ ok: true, items: req.query.eventTypes ? [birthdayRaw] : [birthdayRaw, normalRaw] })));
+    const events = useEvents();
+
+    const found = await events.searchEvents('誕生日');
+
+    // primary 側の結果から誕生日イベントが除かれ、誕生日カレンダー経由の 1 件だけになる
+    const birthdays = found.filter((event) => event.id === 'bday-1');
+    expect(birthdays).toHaveLength(1);
+    expect(birthdays[0].calendarId).toBe(BIRTHDAY_CALENDAR_ID);
+    expect(birthdays[0].icon).toBe('🎂');
+    expect(found.some((event) => event.id === 'evt-1')).toBe(true);
+  });
+
+  it('月取得で仮想エントリは primary から誕生日イベントを取得し、他カレンダーの誕生日イベントは除く', async () => {
+    const calendarStore = useCalendarStore();
+    const eventStore = useEventStore();
+    calendarStore.setCalendars([{ id: 'own@example.com', summary: '自分', primary: true, accessRole: 'owner' }]);
+    const birthdayRaw = { id: 'bday-1', summary: '誕生日', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { date: '2025-11-22' }, end: { date: '2025-11-23' }, eventType: 'birthday', recurrence: ['RRULE:FREQ=YEARLY'] };
+    const normalRaw = { id: 'evt-1', summary: '会議', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { dateTime: '2025-11-10T10:00:00+09:00' }, end: { dateTime: '2025-11-10T11:00:00+09:00' } };
+    mocks.listEventsBatch.mockImplementation(async (_token, requests) => requests.map((req) => ({ ok: true, items: req.query.eventTypes ? [birthdayRaw] : [birthdayRaw, normalRaw] })));
+    const events = useEvents();
+
+    await events.listEvents(2025, 10);
+    await vi.waitFor(() => expect(eventStore.getCachedEntry(`${BIRTHDAY_CALENDAR_ID}:2025:10`)).toBeTruthy());
+
+    const requests = mocks.listEventsBatch.mock.calls[0][1];
+    const birthdayRequest = requests.find((req) => req.query.eventTypes?.includes('birthday'));
+    expect(birthdayRequest.calendarId).toBe('primary');
+
+    // 「特別な日」の月キャッシュには誕生日イベントが誕生日カレンダー ID で入る
+    const birthdayItems = eventStore.getCachedEntry(`${BIRTHDAY_CALENDAR_ID}:2025:10`).items;
+    expect(birthdayItems.map((event) => event.id)).toEqual(['bday-1']);
+    expect(birthdayItems[0].calendarId).toBe(BIRTHDAY_CALENDAR_ID);
+    // primary 側の月キャッシュから誕生日イベントは除かれる
+    const primaryItems = eventStore.getCachedEntry('own@example.com:2025:10').items;
+    expect(primaryItems.map((event) => event.id)).toEqual(['evt-1']);
   });
 });

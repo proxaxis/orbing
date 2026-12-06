@@ -14,7 +14,7 @@ import { useUserStore } from '@/stores/user.js';
 import { CACHE_KEYS, readCache, writeCache } from '@/composables/useCache.js';
 import { notifyEventDataChanged } from '@/composables/useEvents.js';
 import { useCalendars } from '@/composables/useCalendars.js';
-import { eventsQueryForCalendar } from '@/services/birthday-calendar.js';
+import { eventsFetchCalendarId, eventsQueryForCalendar } from '@/services/birthday-calendar.js';
 
 /** @type {boolean} 初期化済みフラグ */
 let syncInitialized = false;
@@ -75,7 +75,7 @@ async function checkEventUpdates() {
   try {
     const results = await gCalAPI.listEventsBatch(
       authStore.token,
-      calendarStore.list.map((/** @type {any} */ calendar) => ({ calendarId: calendar.id, query: eventsQueryForCalendar(calendar.id, { updatedMin: since, showDeleted: true }) })),
+      calendarStore.list.map((/** @type {any} */ calendar) => ({ calendarId: eventsFetchCalendarId(calendar), query: eventsQueryForCalendar(calendar.id, { updatedMin: since, showDeleted: true }) })),
     );
     // 410 Gone は「差分起点が古すぎて判定不能」を意味する。変更ありとして扱い
     // キャッシュを破棄させる（通常取得で全件を取り直して自己修復する）
