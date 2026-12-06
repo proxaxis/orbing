@@ -4,7 +4,7 @@
  * People API 連携の有効化（OAuth 認証）・無効化と認証状態の表示を担う。
  * 有効にすると招待先入力やセッションカレンダー追加で連絡先の候補が使える。
  */
-import { onMounted } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import { useAuth } from '@/composables/useAuth.js';
@@ -16,11 +16,14 @@ const authStore = useAuthStore();
 const userStore = useUserStore();
 const auth = useAuth();
 
+/** @type {ComputedRef<{ authorized: boolean, scopes: string[] }|undefined>} Google アカウント側の連絡先スコープの認可状況 */
+const grantInfo = computed(() => authStore.grantStatus?.people);
+
 onMounted(async () => {
-  if (!authStore.isAuthenticated || !userStore.usePeopleApi || authStore.isPeopleApiAuthorized) return;
+  if (!authStore.isAuthenticated) return;
   userStore.setLoading(true, '認証状態を確認しています...');
   try {
-    await auth.ensurePeopleToken();
+    await auth.syncGrantStatus();
   } finally {
     userStore.setLoading(false);
   }
@@ -53,6 +56,7 @@ async function disablePeopleApi() {
       <button type="button" class="clear-cache-button" @click="disablePeopleApi"><IconXMark />無効にする</button>
     </template>
     <template v-else>
+      <p v-if="!userStore.usePeopleApi && grantInfo?.authorized" class="hint">Google アカウント側では認可済みです.</p>
       <p v-if="userStore.usePeopleApi" class="hint">認証が切れています. 再度認証してください.</p>
       <button type="button" class="clear-cache-button" @click="startPeopleAuth"><IconUserGroup />{{ userStore.usePeopleApi ? '再認証' : '有効化' }}</button>
     </template>

@@ -391,3 +391,55 @@ describe('POST /logout', () => {
     }
   });
 });
+
+describe('GET /api/grants', () => {
+  it('returns 401 without a session', async () => {
+    const res = await app.request('/api/grants');
+    assert.equal(res.status, 401);
+    assert.deepEqual(await res.json(), { error: 'UNAUTHORIZED' });
+  });
+
+  it('reports authorized=false for all types when no grants exist', async () => {
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      const res = await app.request('/api/grants', { headers: { Cookie: cookie } });
+      assert.equal(res.status, 200);
+      const { grants } = await res.json();
+      for (const type of ['main', 'photo-sharing', 'people', 'drive']) {
+        assert.deepEqual(grants[type], { authorized: false, scopes: [] });
+      }
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+
+  it('reports authorized types with their granted scopes', async () => {
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      upsertGrant(userId, 'main', {
+        scopes: ['https://www.googleapis.com/auth/calendar'],
+        refreshToken: 'rt',
+      });
+      upsertGrant(userId, 'people', {
+        scopes: ['https://www.googleapis.com/auth/contacts.readonly'],
+        refreshToken: 'rt',
+      });
+
+      const res = await app.request('/api/grants', { headers: { Cookie: cookie } });
+      assert.equal(res.status, 200);
+      const { grants } = await res.json();
+      assert.deepEqual(grants.main, {
+        authorized: true,
+        scopes: ['https://www.googleapis.com/auth/calendar'],
+      });
+      assert.deepEqual(grants.people, {
+        authorized: true,
+        scopes: ['https://www.googleapis.com/auth/contacts.readonly'],
+      });
+      assert.equal(grants['photo-sharing'].authorized, false);
+      assert.equal(grants.drive.authorized, false);
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+});

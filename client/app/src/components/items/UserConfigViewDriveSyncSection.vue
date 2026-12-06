@@ -5,7 +5,7 @@
  * 有効化（OAuth 認証）・無効化と認証状態の表示を担う。
  * 有効にすると個人設定やセッションカレンダーがデバイス間で同期される。
  */
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import dayjs from '@/services/dayjs.js';
 import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
@@ -24,12 +24,15 @@ const driveSync = useDriveSync();
 /** @type {Ref<string>} このデバイスが最後に Drive と同期した日時（表示用文字列） */
 const lastSyncedAt = ref('');
 
+/** @type {ComputedRef<{ authorized: boolean, scopes: string[] }|undefined>} Google アカウント側の Drive スコープの認可状況 */
+const grantInfo = computed(() => authStore.grantStatus?.drive);
+
 onMounted(async () => {
   lastSyncedAt.value = await readCache(CACHE_KEYS.DRIVE_SYNC_AT, '');
-  if (!authStore.isAuthenticated || !userStore.useDriveSync || authStore.isDriveSyncAuthorized) return;
+  if (!authStore.isAuthenticated) return;
   userStore.setLoading(true, '認証状態を確認しています...');
   try {
-    await auth.ensureDriveToken();
+    await auth.syncGrantStatus();
   } finally {
     userStore.setLoading(false);
   }
@@ -63,6 +66,7 @@ async function disableDriveSync() {
       <button type="button" class="clear-cache-button" @click="disableDriveSync"><IconXMark />無効にする</button>
     </template>
     <template v-else>
+      <p v-if="!userStore.useDriveSync && grantInfo?.authorized" class="hint">Google アカウント側では認可済みです.</p>
       <p v-if="userStore.useDriveSync" class="hint">認証が切れています. 再度認証してください.</p>
       <button type="button" class="clear-cache-button" @click="startDriveAuth"><IconCloudArrowUp />{{ userStore.useDriveSync ? '再認証' : '有効化' }}</button>
     </template>

@@ -22,6 +22,9 @@ export const useAuthStore = defineStore('auth', () => {
   /** @type {Ref<string|null>} @description BFF サーバから取得した Google Drive API 用アクセストークン */
   const _gDriveAccessToken = ref(null);
 
+  /** @type {Ref<Record<string, { authorized: boolean, scopes: string[] }>|null>} @description BFF が返した Google API 認可状況（/api/grants）。未取得は null */
+  const grantStatus = ref(null);
+
   /** @type {ComputedRef<string>} @description アクセストークン */
   const token = computed(() => _gAccessToken.value ?? '');
 
@@ -83,6 +86,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
+   * Google API の認可状況を設定する
+   * @param {Record<string, { authorized: boolean, scopes: string[] }>|null} value /api/grants の grants
+   * @returns {void}
+   */
+  function setGrantStatus(value) {
+    grantStatus.value = value;
+  }
+
+  /**
    * 保持しているアクセストークンを全て破棄する
    * @returns {void}
    */
@@ -91,6 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
     _gPhotoAccessToken.value = null;
     _gPeopleAccessToken.value = null;
     _gDriveAccessToken.value = null;
+    grantStatus.value = null;
   }
 
   return {
@@ -102,6 +115,8 @@ export const useAuthStore = defineStore('auth', () => {
     isPeopleApiAuthorized,
     driveToken,
     isDriveSyncAuthorized,
+    grantStatus,
+    setGrantStatus,
     setAccessToken,
     setPhotoAccessToken,
     setPeopleAccessToken,

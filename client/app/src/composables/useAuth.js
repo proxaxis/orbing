@@ -23,6 +23,9 @@ let peopleTokenRequest = null;
 /** @type {Promise<string|null>|null} Drive API 用トークン取得中のリクエスト（重複防止用） */
 let driveTokenRequest = null;
 
+/** @type {Promise<Object|null>|null} 認可状況の同期リクエスト（重複防止用） */
+let grantStatusRequest = null;
+
 /**
  * BFF サーバのトークンエンドポイントへ問い合わせる
  * @param {string} [query] クエリ文字列（例: 't=photo-sharing'）
@@ -181,6 +184,39 @@ export function useAuth() {
   }
 
   /**
+   * BFF サーバから Google API の認可状況を取得してストアとトークンへ反映する。
+   * 認可済みのグラントはトークンを取得し直し、無いグラントはローカルの
+   * トークンを破棄して UI を実際の認可状況に揃える。
+   * 同時呼び出しは 1 回のリクエストにまとめる。
+   * @returns {Promise<Record<string, {authorized: boolean, scopes: string[]}>|null>} 認可状況（失敗時は null）
+   */
+  function syncGrantStatus() {
+    if (!grantStatusRequest) {
+      grantStatusRequest = (async () => {
+        try {
+          const res = await fetch(`${BFF_APP_BASE_URL}/api/grants`, { credentials: 'include', headers: nativeSessionHeaders() });
+          if (!res.ok) return null;
+          /** @type {{ grants: Record<string, {authorized: boolean, scopes: string[]}> }} */
+          const data = await res.json();
+          authStore.setGrantStatus(data.grants ?? null);
+          const reconcilers = [
+            ['photo-sharing', ensurePhotoToken, clearPhotoToken],
+            ['people', ensurePeopleToken, clearPeopleToken],
+            ['drive', ensureDriveToken, clearDriveToken],
+          ];
+          await Promise.all(reconcilers.map(([type, ensure, clear]) => (data.grants?.[type]?.authorized ? ensure() : Promise.resolve(clear()))));
+          return data.grants ?? null;
+        } catch {
+          return null;
+        }
+      })().finally(() => {
+        grantStatusRequest = null;
+      });
+    }
+    return grantStatusRequest;
+  }
+
+  /**
    * BFF サーバのセッションを破棄してログアウトし、保持しているアクセストークンを全て破棄する
    * @returns {Promise<boolean>} サーバ側のログアウトに成功した場合は true
    */
@@ -210,6 +246,7 @@ export function useAuth() {
     fetchDriveToken,
     ensureDriveToken,
     clearDriveToken,
+    syncGrantStatus,
     logout,
   };
 }

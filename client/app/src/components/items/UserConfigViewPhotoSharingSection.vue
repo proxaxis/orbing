@@ -3,7 +3,7 @@
  * UserConfigView の写真共有欄。
  * 写真共有機能の有効化（OAuth 認証）・無効化と認証状態の表示を担う。
  */
-import { onMounted } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import { useAuth } from '@/composables/useAuth.js';
@@ -15,11 +15,14 @@ const authStore = useAuthStore();
 const userStore = useUserStore();
 const auth = useAuth();
 
+/** @type {ComputedRef<{ authorized: boolean, scopes: string[] }|undefined>} Google アカウント側の写真共有スコープの認可状況 */
+const grantInfo = computed(() => authStore.grantStatus?.['photo-sharing']);
+
 onMounted(async () => {
-  if (!authStore.isAuthenticated || !userStore.usePhotoSharing || authStore.isPhotoSharingAuthorized) return;
+  if (!authStore.isAuthenticated) return;
   userStore.setLoading(true, '認証状態を確認しています...');
   try {
-    await auth.ensurePhotoToken();
+    await auth.syncGrantStatus();
   } finally {
     userStore.setLoading(false);
   }
@@ -52,6 +55,7 @@ async function disablePhotoSharing() {
       <button type="button" class="clear-cache-button" @click="disablePhotoSharing"><IconXMark />無効にする</button>
     </template>
     <template v-else>
+      <p v-if="!userStore.usePhotoSharing && grantInfo?.authorized" class="hint">Google アカウント側では認可済みです.</p>
       <p v-if="userStore.usePhotoSharing" class="hint">認証が切れています. 再度認証してください.</p>
       <button type="button" class="clear-cache-button" @click="startPhotoSharingAuth"><IconImage />{{ userStore.usePhotoSharing ? '再認証' : '有効化' }}</button>
     </template>
