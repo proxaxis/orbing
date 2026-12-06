@@ -217,7 +217,9 @@ export function useEvents() {
         targets.map(({ gCalId }) => {
           // 誕生日カレンダーの仮想エントリはイベント本体が primary 上にあるため取得先を差し替える
           const entry = calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalId);
-          return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
+          // singleEvents で繰り返しイベントを発生回ごとのインスタンスに展開する
+          // （外すとマスターが初回日付で返り、当月に表示されない）
+          return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { singleEvents: true, orderBy: 'startTime', ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
         }),
       );
     } catch (error) {
@@ -234,9 +236,10 @@ export function useEvents() {
       }
       const calendarColor = calendarStore.getCalendarColor(gCalId);
       // 誕生日イベントは「特別な日」カレンダーの表示対象として一元管理するため、
-      // 本体が置かれている他カレンダー（primary など）の一覧からは除く
+      // 本体が置かれている他カレンダー（primary など）の一覧からは除く。
+      // cancelled は繰り返しの削除済みインスタンスなので表示しない
       const fetched = result.items
-        .filter((/** @type {GoogleCalendarEvent} */ evt) => isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday')
+        .filter((/** @type {GoogleCalendarEvent} */ evt) => evt.status !== 'cancelled' && (isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday'))
         .map((/** @type {GoogleCalendarEvent} */ evt) => toHandyEvent(evt, gCalId, calendarColor))
         .filter((event) => !isRecentlyRemovedEvent(event));
       // タスクの非公開固定が入る前に作られたイベントを修復する。
@@ -401,7 +404,9 @@ export function useEvents() {
     if (storedEvent) return storedEvent;
     if (userStore.isOffline || !authStore.isAuthenticated) return null;
     try {
-      const event = await gCalAPI.getEvent(authStore.token, gCalendarId, gEventId);
+      // 誕生日イベントの本体は別カレンダー（仮想エントリなら primary）にあるため取得先を解決する
+      const fetchCalId = eventsFetchCalendarId(calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalendarId) ?? gCalendarId) ?? gCalendarId;
+      const event = await gCalAPI.getEvent(authStore.token, fetchCalId, gEventId);
       if (!event) return null;
       const result = { ...toHandyEvent(event, gCalendarId, calendarStore.getCalendarColor(gCalendarId)), timeZone: event.start?.timeZone ?? undefined };
       await upsertStoredEvent(result);
@@ -640,7 +645,9 @@ export function useEvents() {
       const gCalId = calendarStore.list[index].id;
       const calendarColor = calendarStore.getCalendarColor(gCalId);
       result.items.forEach((/** @type {GoogleCalendarEvent} */ evt) => {
+        // cancelled は繰り返しの削除済みインスタンス。
         // 誕生日イベントは「特別な日」カレンダー側の検索結果で拾うため他カレンダーからは除く
+        if (evt.status === 'cancelled') return;
         if (!isBirthdayCalendarId(gCalId) && evt.eventType === 'birthday') return;
         const handy = toHandyEvent(evt, gCalId, calendarColor);
         if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);

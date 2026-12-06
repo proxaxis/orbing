@@ -180,9 +180,11 @@ describe('誕生日イベントの取得クエリ', () => {
     const calendarStore = useCalendarStore();
     const eventStore = useEventStore();
     calendarStore.setCalendars([{ id: 'own@example.com', summary: '自分', primary: true, accessRole: 'owner' }]);
-    const birthdayRaw = { id: 'bday-1', summary: '誕生日', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { date: '2025-11-22' }, end: { date: '2025-11-23' }, eventType: 'birthday', recurrence: ['RRULE:FREQ=YEARLY'] };
+    // singleEvents=true のレスポンスは発生回ごとのインスタンス（ID サフィックス・発生日の start）になる
+    const birthdayRaw = { id: 'bday-1_20251122', summary: '誕生日', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { date: '2025-11-22' }, end: { date: '2025-11-23' }, eventType: 'birthday', recurringEventId: 'bday-1' };
     const normalRaw = { id: 'evt-1', summary: '会議', status: 'confirmed', updated: '2025-01-01T00:00:00Z', start: { dateTime: '2025-11-10T10:00:00+09:00' }, end: { dateTime: '2025-11-10T11:00:00+09:00' } };
-    mocks.listEventsBatch.mockImplementation(async (_token, requests) => requests.map((req) => ({ ok: true, items: req.query.eventTypes ? [birthdayRaw] : [birthdayRaw, normalRaw] })));
+    const cancelledRaw = { id: 'evt-2_20251115', summary: '週次定例', status: 'cancelled', updated: '2025-01-01T00:00:00Z', start: { dateTime: '2025-11-15T10:00:00+09:00' }, end: { dateTime: '2025-11-15T11:00:00+09:00' } };
+    mocks.listEventsBatch.mockImplementation(async (_token, requests) => requests.map((req) => ({ ok: true, items: req.query.eventTypes ? [birthdayRaw] : [birthdayRaw, normalRaw, cancelledRaw] })));
     const events = useEvents();
 
     await events.listEvents(2025, 10);
@@ -191,12 +193,15 @@ describe('誕生日イベントの取得クエリ', () => {
     const requests = mocks.listEventsBatch.mock.calls[0][1];
     const birthdayRequest = requests.find((req) => req.query.eventTypes?.includes('birthday'));
     expect(birthdayRequest.calendarId).toBe('primary');
+    // 繰り返しイベントを発生回に展開するため singleEvents が必須
+    expect(birthdayRequest.query.singleEvents).toBe(true);
+    expect(requests.find((req) => req.calendarId === 'own@example.com').query.singleEvents).toBe(true);
 
     // 「特別な日」の月キャッシュには誕生日イベントが誕生日カレンダー ID で入る
     const birthdayItems = eventStore.getCachedEntry(`${BIRTHDAY_CALENDAR_ID}:2025:10`).items;
-    expect(birthdayItems.map((event) => event.id)).toEqual(['bday-1']);
+    expect(birthdayItems.map((event) => event.id)).toEqual(['bday-1_20251122']);
     expect(birthdayItems[0].calendarId).toBe(BIRTHDAY_CALENDAR_ID);
-    // primary 側の月キャッシュから誕生日イベントは除かれる
+    // primary 側の月キャッシュから誕生日イベントと cancelled インスタンスは除かれる
     const primaryItems = eventStore.getCachedEntry('own@example.com:2025:10').items;
     expect(primaryItems.map((event) => event.id)).toEqual(['evt-1']);
   });
