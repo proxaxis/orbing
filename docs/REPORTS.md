@@ -56,3 +56,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-06 ee6ef8f 月取得に singleEvents=true を付与して繰り返しイベントを発生回ごとに展開 (未指定だとマスターが初回日付で返り当月に表示されない問題. 誕生日・記念日の非表示の根本原因). cancelled インスタンスの除外と getEventById の誕生日カレンダー取得先解決も修正
 
 - 2026-12-06 eb75f04 versionCode 3 の AAB ビルド (docs/store/orbing-release-1.0-vc3.aab). singleEvents による繰り返しイベント展開と誕生日の primary 取得を含む
+
+- 2026-12-06 1145ba3 リリースノートに versionCode 3 のエントリを追記
