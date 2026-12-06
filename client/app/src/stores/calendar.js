@@ -8,7 +8,7 @@ import { shallowRef, computed } from 'vue';
 import { useUserStore } from '@/stores/user.js';
 import { useShareStore } from '@/stores/share.js';
 import { CACHE_KEYS, writeCache } from '@/composables/useCache.js';
-import { BIRTHDAY_CALENDAR_ENTRY, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
+import { BIRTHDAY_CALENDAR_ENTRY, isBirthdayCalendarEntry, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
 
 export const useCalendarStore = defineStore('calendar', () => {
   const userStore = useUserStore();
@@ -23,7 +23,10 @@ export const useCalendarStore = defineStore('calendar', () => {
   /** @type {ComputedRef<GoogleCalendarListEntry[]>} @description 表示順を適用したカレンダーリスト（誕生日カレンダーの仮想エントリを含む） */
   const list = computed(() => {
     const gCalendars = _gCalendarsList.value;
-    const calendars = Array.from(new Map([...Array.from(gCalendars ?? new Set()), ...Array.from(_sessionCalendars.value)].map((calendar) => [calendar.id, calendar])).values());
+    // Google 側の誕生日カレンダーは summary が「誕生日」「Birthdays」等なので、アプリ内は「特別な日」へ正規化する（ユーザーの summaryOverride は別途優先される）
+    const calendars = Array.from(new Map([...Array.from(gCalendars ?? new Set()), ...Array.from(_sessionCalendars.value)].map((calendar) => [calendar.id, calendar])).values()).map((calendar) =>
+      isBirthdayCalendarEntry(calendar) ? { ...calendar, summary: BIRTHDAY_CALENDAR_ENTRY.summary } : calendar,
+    );
     // 誕生日カレンダーは calendarList に含まれなくても events.list で参照できる特殊カレンダー。
     // Google のリストに無い場合は仮想エントリを末尾に足して表示・非表示を操作できるようにする
     if (gCalendars && !calendars.some((calendar) => isBirthdayCalendarId(calendar.id))) calendars.push({ ...BIRTHDAY_CALENDAR_ENTRY });

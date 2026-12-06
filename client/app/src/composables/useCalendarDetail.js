@@ -56,7 +56,7 @@ export function useCalendarDetail() {
   async function saveCalendarDetail(calendarId, form, { isOwner, canEdit }, currentEntry) {
     // 誕生日カレンダーは Google 管理の特殊カレンダーで更新対象にできない
     if (isBirthdayCalendarId(calendarId)) {
-      userStore.setError(true, new Error('誕生日カレンダーの設定は変更できません。'));
+      userStore.setError(true, new Error('特別な日カレンダーの設定は変更できません。'));
       return null;
     }
     userStore.setLoading(true, 'Saving the calendar settings...');
@@ -106,7 +106,7 @@ export function useCalendarDetail() {
   async function removeCalendarWithConfirm(calendarId, deleteItself) {
     // 誕生日カレンダーは Google 管理の特殊カレンダーで削除できない
     if (isBirthdayCalendarId(calendarId)) {
-      userStore.setError(true, new Error('誕生日カレンダーは削除できません。'));
+      userStore.setError(true, new Error('特別な日カレンダーは削除できません。'));
       return false;
     }
     const message = deleteItself ? 'このカレンダー自体を削除します. 予定や共有設定も利用できなくなります. 実行しますか？' : 'このカレンダーを自分のカレンダーリストから削除しますか？';

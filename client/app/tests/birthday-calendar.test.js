@@ -63,7 +63,7 @@ describe('calendar store の誕生日カレンダー', () => {
     const birthday = calendarStore.list.at(-1);
     expect(birthday.id).toBe(BIRTHDAY_CALENDAR_ID);
     expect(birthday.birthday).toBe(true);
-    expect(calendarStore.getCalendarName(BIRTHDAY_CALENDAR_ID)).toBe('誕生日');
+    expect(calendarStore.getCalendarName(BIRTHDAY_CALENDAR_ID)).toBe('特別な日');
     // カレンダー未読込（初期状態）では注入しない
     setActivePinia(createPinia());
     expect(useCalendarStore().list).toHaveLength(0);
@@ -76,7 +76,9 @@ describe('calendar store の誕生日カレンダー', () => {
 
     const birthdays = calendarStore.list.filter((cal) => cal.id === BIRTHDAY_CALENDAR_ID);
     expect(birthdays).toHaveLength(1);
-    expect(birthdays[0].summary).toBe('Birthdays');
+    // Google 側の summary はアプリ内で「特別な日」に正規化される
+    expect(birthdays[0].summary).toBe('特別な日');
+    expect(calendarStore.getCalendarName(BIRTHDAY_CALENDAR_ID)).toBe('特別な日');
   });
 
   it('書き込み対象カレンダーには含まれないが、表示カレンダーには含まれる', () => {

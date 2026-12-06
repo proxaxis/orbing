@@ -19,8 +19,8 @@ export const BIRTHDAY_CALENDAR_ID = 'addressbook#contacts@group.v.calendar.googl
 export const BIRTHDAY_CALENDAR_ENTRY = Object.freeze({
   kind: 'calendar#calendarListEntry',
   id: BIRTHDAY_CALENDAR_ID,
-  summary: '誕生日',
-  description: '連絡先の誕生日・記念日を Google が自動で生成するカレンダーです。表示・非表示のみ切り替えられます。',
+  summary: '特別な日',
+  description: '連絡先の誕生日・記念日・特別な日を Google が自動で生成するカレンダーです。表示・非表示のみ切り替えられます。',
   colorId: '22',
   backgroundColor: '#f691b2',
   foregroundColor: '#ffffff',
