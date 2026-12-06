@@ -27,3 +27,4 @@ Thumbs.db
 .wrangler/
 *.realm
 *.realm.*
+*.aab
