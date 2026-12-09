@@ -15,6 +15,7 @@ import { CACHE_KEYS, readCache, writeCache } from '@/composables/useCache.js';
 import { notifyEventDataChanged } from '@/composables/useEvents.js';
 import { useCalendars } from '@/composables/useCalendars.js';
 import { eventsFetchCalendarId, eventsQueryForCalendar } from '@/services/birthday-calendar.js';
+import { isTeamsCalendarId } from '@/services/teams-calendar.js';
 
 /** @type {boolean} 初期化済みフラグ */
 let syncInitialized = false;
@@ -52,8 +53,8 @@ async function checkCalendarListChanges() {
   const calendarStore = useCalendarStore();
   const response = await gCalAPI.listCalendarList(authStore.token);
   const listEntries = Array.isArray(response?.items) ? response.items : [];
-  // セッションカレンダーと誕生日カレンダーの仮想エントリは calendarList に含まれないため比較対象から除く
-  const ownCalendars = calendarStore.list.filter((/** @type {any} */ calendar) => !calendar.session && !calendar.birthday);
+  // セッションカレンダーと誕生日・Teams カレンダーの仮想エントリは calendarList に含まれないため比較対象から除く
+  const ownCalendars = calendarStore.list.filter((/** @type {any} */ calendar) => !calendar.session && !calendar.birthday && !calendar.msgraph);
   if (calendarListFingerprint(ownCalendars) === calendarListFingerprint(listEntries)) return false;
   // アカウント切替の検出と前アカウント由来キャッシュの破棄を先に行う
   await useCalendars().syncAccountIdentity(listEntries);
@@ -73,9 +74,11 @@ async function checkEventUpdates() {
   const since = await readCache(CACHE_KEYS.REMOTE_SYNC_CHECKED_AT, null);
   if (!since) return false;
   try {
+    // Teams の仮想カレンダーは Google の events.list を呼べないため差分チェックの対象外。
+    // Teams 側の変更は月取得のタイミングで反映される
     const results = await gCalAPI.listEventsBatch(
       authStore.token,
-      calendarStore.list.map((/** @type {any} */ calendar) => ({ calendarId: eventsFetchCalendarId(calendar), query: eventsQueryForCalendar(calendar.id, { updatedMin: since, showDeleted: true }) })),
+      calendarStore.list.filter((/** @type {any} */ calendar) => !isTeamsCalendarId(calendar.id)).map((/** @type {any} */ calendar) => ({ calendarId: eventsFetchCalendarId(calendar), query: eventsQueryForCalendar(calendar.id, { updatedMin: since, showDeleted: true }) })),
     );
     // 410 Gone は「差分起点が古すぎて判定不能」を意味する。変更ありとして扱い
     // キャッシュを破棄させる（通常取得で全件を取り直して自己修復する）

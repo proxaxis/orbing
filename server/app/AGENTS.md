@@ -46,7 +46,11 @@ Google Calendar をフロントとする PWA の BFF サーバー。全ての Go
 - セッション Cookie は `SameSite=None; Secure`（クロスオリジン必須）。
   http://localhost では Secure Cookie が使えるが、localhost 以外の http 環境では
   ブラウザが Cookie を保存しない
-- グラントは `OAuthGrant.id = ${userId}/${type}`（type: main / photo-sharing / people / drive）。
-  drive は appDataFolder 同期用で `drive.appdata` スコープのみ（メイン認可には含めない）
+- グラントは `OAuthGrant.id = ${userId}/${type}`（type: main / photo-sharing / people / drive / microsoft）。
+  drive は appDataFolder 同期用で `drive.appdata` スコープのみ（メイン認可には含めない）。
+  microsoft は Teams カレンダー連携用で `services/microsoft.js` が v2 エンドポイントとやり取りし、
+  `services/oauth.js` が grant.type に応じて Google/Microsoft のトークン操作を振り分ける。
+  `MICROSOFT_CLIENT_ID`/`MICROSOFT_CLIENT_SECRET`/`MICROSOFT_TENANT_ID` は任意（未設定なら
+  `/auth/microsoft` が 501 を返すのみ）。セットアップは `docs/MICROSOFT_INTEGRATION.md` 参照
 - 上流 401 時はリフレッシュして 1 回だけ再試行。invalid_grant はグラントを削除し
   `SCOPE_NOT_AUTHORIZED`（403）を返す

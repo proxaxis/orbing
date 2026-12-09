@@ -5,7 +5,7 @@
  */
 import { ADDITIONAL_AUTH_TYPES } from '@/assets/constants.js';
 import { getGrant, deleteGrant } from '@/services/realm.js';
-import { getValidAccessToken, isInvalidGrantError } from '@/services/google.js';
+import { getValidAccessToken, isInvalidGrantError } from '@/services/oauth.js';
 import { getSessionFromCookie } from '@/services/session.js';
 import { errMessage } from '@/services/utils.js';
 
@@ -49,7 +49,7 @@ export const registerApiTokenRoutes = (app) => {
       console.error('Failed to refresh access token:', errMessage(err), oauthError);
 
       // invalid_grant はトークン失効/revoke 済みなので、グラントを破棄して再認可を促す
-      if (isInvalidGrantError(err)) {
+      if (isInvalidGrantError(grant, err)) {
         deleteGrant(grant);
         return notAuthorized();
       }

@@ -155,6 +155,7 @@ export function useAppBootstrap() {
       notifyEventDataChanged();
       if (userStore.usePhotoSharing) auth.ensurePhotoToken();
       if (userStore.usePeopleApi) auth.ensurePeopleToken();
+      if (userStore.useTeamsCalendar) auth.ensureMicrosoftToken();
       // Drive 同期: リモートを取り込んでから設定変更の監視を開始する
       if (userStore.useDriveSync) useDriveSync().initDriveSync();
       // 起動時に他デバイスでの変更をバックグラウンド確認する（UI はブロックしない）

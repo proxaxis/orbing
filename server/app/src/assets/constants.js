@@ -38,6 +38,9 @@ export const env = (() => {
     'GOOGLE_REDIRECT_URI_PHOTOS',
     'GOOGLE_REDIRECT_URI_PEOPLE',
     'GOOGLE_REDIRECT_URI_DRIVE',
+    'MICROSOFT_CLIENT_ID',
+    'MICROSOFT_CLIENT_SECRET',
+    'MICROSOFT_TENANT_ID',
     'BFF_SESSION_SECRET',
     'BFF_APP_PORT',
     'REDIS_HOST',
@@ -50,8 +53,8 @@ export const env = (() => {
 
   const vars = Object.fromEntries(names.map((name) => [name, process.env[name]]));
 
-  // 追加認可用の redirect URI は任意。未設定なら /enable 共通の PHOTOS URI を使う
-  const optional = new Set(['GOOGLE_REDIRECT_URI_PEOPLE', 'GOOGLE_REDIRECT_URI_DRIVE']);
+  // 追加認可用の redirect URI と Microsoft 連携は任意。未設定ならその機能だけ使えない
+  const optional = new Set(['GOOGLE_REDIRECT_URI_PEOPLE', 'GOOGLE_REDIRECT_URI_DRIVE', 'MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET', 'MICROSOFT_TENANT_ID']);
   const required = names.filter((name) => !optional.has(name));
   const missing = required.filter((name) => !vars[name]);
   if (process.env.NODE_ENV === 'production' && missing.length) {
@@ -144,20 +147,32 @@ export const MAIN_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.profile',
 ];
 
-// 追加認可タイプごとの設定。コールバックは共通で /enable に戻し、t/state で識別する
-/** @type {Record<AdditionalAuthType, { scopes: string[], redirectUri: () => string }>} */
+// Microsoft Graph (Teams/Outlook カレンダー連携) のスコープ。
+// 読み取り専用で、アカウント情報は表示名確認のために取る
+export const MICROSOFT_SCOPES = ['User.Read', 'Calendars.Read', 'offline_access', 'openid', 'profile'];
+
+// 追加認可タイプごとの設定。コールバックは共通で /enable に戻し、t/state で識別する。
+// provider は認可コード交換に使う OAuth プロバイダの振り分けに使う
+/** @type {Record<AdditionalAuthType, { scopes: string[], provider: 'google'|'microsoft', redirectUri?: () => string|undefined }>} */
 export const ADDITIONAL_AUTH = {
   'photo-sharing': {
     scopes: PHOTO_SHARING_SCOPES,
+    provider: 'google',
     redirectUri: () => env.GOOGLE_REDIRECT_URI_PHOTOS,
   },
   people: {
     scopes: PEOPLE_SCOPES,
+    provider: 'google',
     redirectUri: () => env.GOOGLE_REDIRECT_URI_PEOPLE || env.GOOGLE_REDIRECT_URI_PHOTOS,
   },
   drive: {
     scopes: DRIVE_SCOPES,
+    provider: 'google',
     redirectUri: () => env.GOOGLE_REDIRECT_URI_DRIVE || env.GOOGLE_REDIRECT_URI_PHOTOS,
+  },
+  microsoft: {
+    scopes: MICROSOFT_SCOPES,
+    provider: 'microsoft',
   },
 };
 /** @type {Set<string>} */
@@ -195,6 +210,10 @@ export const PROXY_SERVICES = {
     allow: (/** @type {URL} */ u) =>
       u.hostname === 'www.googleapis.com' &&
       (u.pathname.startsWith('/drive/') || u.pathname.startsWith('/upload/drive/')),
+  },
+  graph: {
+    grantType: 'microsoft',
+    allow: (/** @type {URL} */ u) => u.hostname === 'graph.microsoft.com',
   },
 };
 

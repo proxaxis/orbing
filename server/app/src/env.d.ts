@@ -33,6 +33,9 @@ declare global {
     GOOGLE_REDIRECT_URI_PHOTOS: string;
     GOOGLE_REDIRECT_URI_PEOPLE: string;
     GOOGLE_REDIRECT_URI_DRIVE: string;
+    MICROSOFT_CLIENT_ID: string;
+    MICROSOFT_CLIENT_SECRET: string;
+    MICROSOFT_TENANT_ID: string;
     BFF_SESSION_SECRET: string;
     BFF_APP_PORT: number;
     REDIS_HOST: string;
@@ -45,11 +48,11 @@ declare global {
 
   // --- ドメイン列挙型 ---
   /** OAuthGrant.type / 認可タイプ */
-  type GrantType = 'main' | 'photo-sharing' | 'people' | 'drive';
+  type GrantType = 'main' | 'photo-sharing' | 'people' | 'drive' | 'microsoft';
   /** 追加認可タイプ（main を除く） */
   type AdditionalAuthType = Exclude<GrantType, 'main'>;
   /** POST /request の service 名 */
-  type ProxyServiceName = 'calendar' | 'people' | 'photos' | 'drive';
+  type ProxyServiceName = 'calendar' | 'people' | 'photos' | 'drive' | 'graph';
   /** ApiRequest.state */
   type ApiRequestState = 'pending' | 'processing' | 'done' | 'failed';
 
