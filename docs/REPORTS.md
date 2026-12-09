@@ -60,3 +60,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-06 1145ba3 リリースノートに versionCode 3 のエントリを追記
 
 - 2026-12-09 63204a3 Microsoft Graph (Teams/Outlook) カレンダー連携を追加. BFF に microsoft グラント (OAuth v2 認可/交換/リフレッシュ, oauth.js でプロバイダ振り分け) と graph プロキシサービスを追加, client は Teams 仮想カレンダーを calendarView で読み取り専用表示. 設定に "Teams 連携" セクション, セットアップ手順は docs/MICROSOFT_INTEGRATION.md (BFF 86 テスト, client 243 テスト パス)
+
+- 2026-12-09 ae86571 feat/teams-calendar を main へマージ (Microsoft Graph Teams カレンダー連携). 本番 BFF 再デプロイ + orbit-client Workers b9b6149b デプロイ済み, /auth/microsoft 動作確認済み
