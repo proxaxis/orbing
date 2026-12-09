@@ -58,3 +58,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-06 eb75f04 versionCode 3 の AAB ビルド (docs/store/orbing-release-1.0-vc3.aab). singleEvents による繰り返しイベント展開と誕生日の primary 取得を含む
 
 - 2026-12-06 1145ba3 リリースノートに versionCode 3 のエントリを追記
+
+- 2026-12-09 63204a3 Microsoft Graph (Teams/Outlook) カレンダー連携を追加. BFF に microsoft グラント (OAuth v2 認可/交換/リフレッシュ, oauth.js でプロバイダ振り分け) と graph プロキシサービスを追加, client は Teams 仮想カレンダーを calendarView で読み取り専用表示. 設定に "Teams 連携" セクション, セットアップ手順は docs/MICROSOFT_INTEGRATION.md (BFF 86 テスト, client 243 テスト パス)
