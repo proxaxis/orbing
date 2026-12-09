@@ -15,7 +15,7 @@ import {
   UPSTREAM_FETCH_TIMEOUT_MS,
 } from '@/assets/constants.js';
 import { realm, getGrant, deleteGrant } from '@/services/realm.js';
-import { getValidAccessToken, isInvalidGrantError } from '@/services/google.js';
+import { getValidAccessToken, isInvalidGrantError } from '@/services/oauth.js';
 import { errMessage } from '@/services/utils.js';
 
 export const drainApiRequests = async () => {
@@ -126,7 +126,7 @@ const resolveItemToken = async (userId, grantType, fallbackToken) => {
       }
       return { error: { status: 403, code: 'SCOPE_NOT_AUTHORIZED' } };
     } catch (err) {
-      if (isInvalidGrantError(err)) {
+      if (isInvalidGrantError(grant, err)) {
         deleteGrant(grant);
         return { error: { status: 403, code: 'SCOPE_NOT_AUTHORIZED' } };
       }
@@ -178,7 +178,7 @@ const fetchUpstream = async (item, token, grant) => {
         res = await doFetch(newToken);
       }
     } catch (err) {
-      if (isInvalidGrantError(err)) {
+      if (isInvalidGrantError(grant, err)) {
         deleteGrant(grant);
         throw Object.assign(new Error('SCOPE_NOT_AUTHORIZED'), { bffCode: 'GRANT_REVOKED' });
       }

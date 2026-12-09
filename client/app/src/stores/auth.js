@@ -22,6 +22,9 @@ export const useAuthStore = defineStore('auth', () => {
   /** @type {Ref<string|null>} @description BFF サーバから取得した Google Drive API 用アクセストークン */
   const _gDriveAccessToken = ref(null);
 
+  /** @type {Ref<string|null>} @description BFF サーバから取得した Microsoft Graph 用アクセストークン */
+  const _msAccessToken = ref(null);
+
   /** @type {Ref<Record<string, { authorized: boolean, scopes: string[] }>|null>} @description BFF が返した Google API 認可状況（/api/grants）。未取得は null */
   const grantStatus = ref(null);
 
@@ -48,6 +51,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** @type {ComputedRef<boolean>} @description Drive API（設定のクラウド同期）の OAuth 認証が済んでいるか */
   const isDriveSyncAuthorized = computed(() => !!_gDriveAccessToken.value);
+
+  /** @type {ComputedRef<string>} @description Microsoft Graph 用アクセストークン */
+  const msToken = computed(() => _msAccessToken.value ?? '');
+
+  /** @type {ComputedRef<boolean>} @description Microsoft 連携（Teams カレンダー）の OAuth 認証が済んでいるか */
+  const isMicrosoftAuthorized = computed(() => !!_msAccessToken.value);
 
   /**
    * アクセストークンを設定する
@@ -86,6 +95,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
+   * Microsoft Graph 用アクセストークンを設定する
+   * @param {string|null} value アクセストークン
+   * @returns {void}
+   */
+  function setMicrosoftAccessToken(value) {
+    _msAccessToken.value = value;
+  }
+
+  /**
    * Google API の認可状況を設定する
    * @param {Record<string, { authorized: boolean, scopes: string[] }>|null} value /api/grants の grants
    * @returns {void}
@@ -103,6 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
     _gPhotoAccessToken.value = null;
     _gPeopleAccessToken.value = null;
     _gDriveAccessToken.value = null;
+    _msAccessToken.value = null;
     grantStatus.value = null;
   }
 
@@ -115,12 +134,15 @@ export const useAuthStore = defineStore('auth', () => {
     isPeopleApiAuthorized,
     driveToken,
     isDriveSyncAuthorized,
+    msToken,
+    isMicrosoftAuthorized,
     grantStatus,
     setGrantStatus,
     setAccessToken,
     setPhotoAccessToken,
     setPeopleAccessToken,
     setDriveAccessToken,
+    setMicrosoftAccessToken,
     clearTokens,
   };
 });

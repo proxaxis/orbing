@@ -6,6 +6,7 @@ import { useCalendars } from '@/composables/useCalendars.js';
 import { useCalendarStore } from '@/stores/calendar.js';
 import { useUserStore } from '@/stores/user.js';
 import { isBirthdayCalendarId } from '@/services/birthday-calendar.js';
+import { isTeamsCalendarId } from '@/services/teams-calendar.js';
 
 /**
  * @typedef {Object} CalendarDetailForm
@@ -59,6 +60,11 @@ export function useCalendarDetail() {
       userStore.setError(true, new Error('特別な日カレンダーの設定は変更できません。'));
       return null;
     }
+    // Teams カレンダーは Microsoft 管理の読み取り専用仮想カレンダーで更新対象にできない
+    if (isTeamsCalendarId(calendarId)) {
+      userStore.setError(true, new Error('Teams カレンダーの設定は変更できません。'));
+      return null;
+    }
     userStore.setLoading(true, 'Saving the calendar settings...');
     try {
       const newListEntry = await calendars.updateCalendarListEntry(calendarId, {
@@ -107,6 +113,11 @@ export function useCalendarDetail() {
     // 誕生日カレンダーは Google 管理の特殊カレンダーで削除できない
     if (isBirthdayCalendarId(calendarId)) {
       userStore.setError(true, new Error('特別な日カレンダーは削除できません。'));
+      return false;
+    }
+    // Teams カレンダーはアプリ側の仮想カレンダーで削除できない（連携は個人設定で切る）
+    if (isTeamsCalendarId(calendarId)) {
+      userStore.setError(true, new Error('Teams カレンダーは削除できません。'));
       return false;
     }
     const message = deleteItself ? 'このカレンダー自体を削除します. 予定や共有設定も利用できなくなります. 実行しますか？' : 'このカレンダーを自分のカレンダーリストから削除しますか？';

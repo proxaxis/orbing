@@ -9,6 +9,7 @@ import { useUserStore } from '@/stores/user.js';
 import { useShareStore } from '@/stores/share.js';
 import { CACHE_KEYS, writeCache } from '@/composables/useCache.js';
 import { BIRTHDAY_CALENDAR_ENTRY, isBirthdayCalendarEntry, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
+import { TEAMS_CALENDAR_ENTRY } from '@/services/teams-calendar.js';
 
 export const useCalendarStore = defineStore('calendar', () => {
   const userStore = useUserStore();
@@ -30,6 +31,8 @@ export const useCalendarStore = defineStore('calendar', () => {
     // 誕生日カレンダーは calendarList に含まれなくても events.list で参照できる特殊カレンダー。
     // Google のリストに無い場合は仮想エントリを末尾に足して表示・非表示を操作できるようにする
     if (gCalendars && !calendars.some((calendar) => isBirthdayCalendarId(calendar.id))) calendars.push({ ...BIRTHDAY_CALENDAR_ENTRY });
+    // Teams カレンダーもアプリ側の仮想エントリ。連携が有効な間だけ末尾に足す
+    if (gCalendars && userStore.useTeamsCalendar) calendars.push({ ...TEAMS_CALENDAR_ENTRY });
     const order = userStore.calendarOrder;
     return calendars.sort((left, right) => {
       const leftIndex = order.indexOf(left.id);
@@ -118,7 +121,7 @@ export const useCalendarStore = defineStore('calendar', () => {
    */
   function addCalendar(calendar) {
     if (!calendar?.id) return;
-    _gCalendarsList.value = new Set([...list.value, calendar].filter((item) => !(/** @type {{ birthday?: boolean }} */ (item).birthday)));
+    _gCalendarsList.value = new Set([...list.value, calendar].filter((item) => !(/** @type {{ birthday?: boolean, msgraph?: boolean }} */ (item).birthday || /** @type {{ msgraph?: boolean }} */ (item).msgraph)));
     writeCache(CACHE_KEYS.CALENDARS, Array.from(_gCalendarsList.value));
   }
 
@@ -129,8 +132,8 @@ export const useCalendarStore = defineStore('calendar', () => {
    */
   function updateCalendar(calendar) {
     if (!calendar?.id) return;
-    // 誕生日カレンダーの仮想エントリは Google 由来でないため一覧へ書き戻さない
-    _gCalendarsList.value = new Set(list.value.map((item) => (item.id === calendar.id ? calendar : item)).filter((item) => !(/** @type {{ birthday?: boolean }} */ (item).birthday)));
+    // 仮想エントリ（誕生日・Teams カレンダー）は Google 由来でないため一覧へ書き戻さない
+    _gCalendarsList.value = new Set(list.value.map((item) => (item.id === calendar.id ? calendar : item)).filter((item) => !(/** @type {{ birthday?: boolean, msgraph?: boolean }} */ (item).birthday || /** @type {{ msgraph?: boolean }} */ (item).msgraph)));
     writeCache(CACHE_KEYS.CALENDARS, Array.from(_gCalendarsList.value));
   }
 
@@ -141,7 +144,7 @@ export const useCalendarStore = defineStore('calendar', () => {
    */
   function removeCalendar(calendarId) {
     if (!calendarId) return;
-    _gCalendarsList.value = new Set(list.value.filter((calendar) => calendar.id !== calendarId && !(/** @type {{ birthday?: boolean }} */ (calendar).birthday)));
+    _gCalendarsList.value = new Set(list.value.filter((calendar) => calendar.id !== calendarId && !(/** @type {{ birthday?: boolean, msgraph?: boolean }} */ (calendar).birthday || /** @type {{ msgraph?: boolean }} */ (calendar).msgraph)));
     writeCache(CACHE_KEYS.CALENDARS, Array.from(_gCalendarsList.value));
   }
 

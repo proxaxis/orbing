@@ -1,11 +1,12 @@
 /**
- * GET /auth/{photo-sharing,people,drive} — 追加スコープ認可の開始。
- * 既存セッションに各権限を追加するため Google の OAuth 認証画面へ
+ * GET /auth/{photo-sharing,people,drive,microsoft} — 追加スコープ認可の開始。
+ * 既存セッションに各権限を追加するため OAuth プロバイダの認証画面へ
  * リダイレクトする（コールバックは共通で /enable）
  */
 import { AUTH_STATE_TTL_SECONDS, ADDITIONAL_AUTH, getAuthStateKey, redirectUriForHost } from '@/assets/constants.js';
 import { redis } from '@/services/redis.js';
 import { getOAuth2Client } from '@/services/google.js';
+import { isMicrosoftConfigured, getMicrosoftAuthUrl } from '@/services/microsoft.js';
 import { getSessionFromCookie } from '@/services/session.js';
 import { getSession } from '@/services/realm.js';
 import { parsePromptParam } from '@/services/utils.js';
@@ -17,6 +18,7 @@ export const registerAuthRoutes = (app) => {
   app.get('/auth/photo-sharing', startAdditionalAuth('photo-sharing'));
   app.get('/auth/people', startAdditionalAuth('people'));
   app.get('/auth/drive', startAdditionalAuth('drive'));
+  app.get('/auth/microsoft', startAdditionalAuth('microsoft'));
 };
 
 // --- ヘルパー ---
@@ -42,6 +44,12 @@ const startAdditionalAuth = (type) => async (/** @type {AppContext} */ c) => {
 
   const isNative = c.req.query('client') === 'capacitor';
   const cfg = ADDITIONAL_AUTH[type];
+
+  // Microsoft 連携はクライアント設定が無い環境では使えない
+  if (cfg.provider === 'microsoft' && !isMicrosoftConfigured()) {
+    return c.text('Microsoft integration is not configured', 501);
+  }
+
   const state = crypto.randomUUID();
   await redis.set(
     getAuthStateKey(state),
@@ -50,7 +58,13 @@ const startAdditionalAuth = (type) => async (/** @type {AppContext} */ c) => {
     AUTH_STATE_TTL_SECONDS
   );
 
-  const client = getOAuth2Client(redirectUriForHost(c.req.header('host'), '/enable'));
+  const redirectUri = redirectUriForHost(c.req.header('host'), '/enable');
+
+  if (cfg.provider === 'microsoft') {
+    return c.redirect(getMicrosoftAuthUrl({ redirectUri, state, prompt }));
+  }
+
+  const client = getOAuth2Client(redirectUri);
 
   const authUrl = client.generateAuthUrl({
     access_type: 'offline',

@@ -7,6 +7,7 @@
  * - photo-sharing: Google Photos API の認可
  * - people: Google People API（連絡先連携）の認可
  * - drive: Google Drive API（設定のクラウド同期）の認可
+ * - microsoft: Microsoft Graph（Teams カレンダー連携）の認可
  */
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -61,6 +62,19 @@ onMounted(async () => {
     }
     state.value = 'error';
     message.value = '設定のクラウド同期の認証に失敗しました. 個人設定から再度お試しください.';
+    return;
+  }
+  if (type === 'microsoft') {
+    const token = await auth.fetchMicrosoftToken();
+    if (token) {
+      userStore.setUseTeamsCalendar(true);
+      state.value = 'success';
+      message.value = 'Teams カレンダーとの連携が有効になりました.';
+      window.setTimeout(() => router.push({ name: 'Home' }), 1200);
+      return;
+    }
+    state.value = 'error';
+    message.value = 'Microsoft アカウントの認証に失敗しました. 個人設定から再度お試しください.';
     return;
   }
   // t 未指定: メインの認可（Google Calendar API など）

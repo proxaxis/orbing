@@ -21,7 +21,7 @@ const POLL_TIMEOUT_MS = 60_000;
 
 /**
  * @typedef {Object} BffApiRequest
- * @property {'calendar'|'people'|'photos'|'drive'} service 転送先の Google API サービス（BFF が使用するトークンの選択にも使う）
+ * @property {'calendar'|'people'|'photos'|'drive'|'graph'} service 転送先の API サービス（BFF が使用するトークンの選択にも使う。graph は Microsoft Graph）
  * @property {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} method HTTP メソッド
  * @property {string} url 転送先の完全な URL（クエリパラメータ含む）
  * @property {Record<string, string>} [headers] 転送する追加リクエストヘッダ

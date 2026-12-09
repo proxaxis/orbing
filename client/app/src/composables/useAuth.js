@@ -13,6 +13,7 @@ import { setTokenRefresher as setCalendarTokenRefresher } from '@/services/googl
 import { setTokenRefresher as setPeopleTokenRefresher } from '@/services/google-people-api.js';
 import { setTokenRefresher as setPhotoTokenRefresher } from '@/services/google-photo-api.js';
 import { setTokenRefresher as setDriveTokenRefresher } from '@/services/google-drive-api.js';
+import { setTokenRefresher as setGraphTokenRefresher } from '@/services/microsoft-graph-api.js';
 
 /** @type {Promise<string|null>|null} 写真共有用トークン取得中のリクエスト（重複防止用） */
 let photoTokenRequest = null;
@@ -22,6 +23,9 @@ let peopleTokenRequest = null;
 
 /** @type {Promise<string|null>|null} Drive API 用トークン取得中のリクエスト（重複防止用） */
 let driveTokenRequest = null;
+
+/** @type {Promise<string|null>|null} Microsoft Graph 用トークン取得中のリクエスト（重複防止用） */
+let microsoftTokenRequest = null;
 
 /** @type {Promise<Object|null>|null} 認可状況の同期リクエスト（重複防止用） */
 let grantStatusRequest = null;
@@ -184,6 +188,43 @@ export function useAuth() {
   }
 
   /**
+   * Cookie 経由で BFF サーバから Microsoft Graph 用のアクセストークンを取得
+   * @returns {Promise<string|null>} 取得したアクセストークン（未認証なら null）
+   */
+  async function fetchMicrosoftToken() {
+    try {
+      const token = await requestToken('t=microsoft');
+      authStore.setMicrosoftAccessToken(token);
+      return token;
+    } catch (err) {
+      userStore.setError(true, err instanceof Error ? err : new Error(String(err)));
+      return null;
+    }
+  }
+
+  /**
+   * Microsoft Graph 用トークンを必要に応じて取得する。未取得のときだけ BFF へ問い合わせ、取得中のリクエストは共有する。
+   * @returns {Promise<string|null>} 取得したアクセストークン（未認証なら null）
+   */
+  function ensureMicrosoftToken() {
+    if (authStore.msToken) return Promise.resolve(authStore.msToken);
+    if (!microsoftTokenRequest) {
+      microsoftTokenRequest = fetchMicrosoftToken().finally(() => {
+        microsoftTokenRequest = null;
+      });
+    }
+    return microsoftTokenRequest;
+  }
+
+  /**
+   * Microsoft Graph 用トークンを破棄する（機能の無効化時に使用）
+   * @returns {void}
+   */
+  function clearMicrosoftToken() {
+    authStore.setMicrosoftAccessToken(null);
+  }
+
+  /**
    * BFF サーバから Google API の認可状況を取得してストアとトークンへ反映する。
    * 認可済みのグラントはトークンを取得し直し、無いグラントはローカルの
    * トークンを破棄して UI を実際の認可状況に揃える。
@@ -203,6 +244,7 @@ export function useAuth() {
             ['photo-sharing', ensurePhotoToken, clearPhotoToken],
             ['people', ensurePeopleToken, clearPeopleToken],
             ['drive', ensureDriveToken, clearDriveToken],
+            ['microsoft', ensureMicrosoftToken, clearMicrosoftToken],
           ];
           await Promise.all(reconcilers.map(([type, ensure, clear]) => (data.grants?.[type]?.authorized ? ensure() : Promise.resolve(clear()))));
           return data.grants ?? null;
@@ -246,6 +288,9 @@ export function useAuth() {
     fetchDriveToken,
     ensureDriveToken,
     clearDriveToken,
+    fetchMicrosoftToken,
+    ensureMicrosoftToken,
+    clearMicrosoftToken,
     syncGrantStatus,
     logout,
   };
@@ -272,4 +317,5 @@ export function initApiClients() {
   setPeopleTokenRefresher(() => auth.fetchPeopleToken());
   setPhotoTokenRefresher(() => auth.fetchPhotoToken());
   setDriveTokenRefresher(() => auth.fetchDriveToken());
+  setGraphTokenRefresher(() => auth.fetchMicrosoftToken());
 }

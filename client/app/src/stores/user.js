@@ -383,6 +383,9 @@ export const useUserStore = defineStore('user', () => {
   /** @type {Ref<boolean>} @description Google Drive appDataFolder への設定・セッションカレンダー同期を有効にするか（要追加 OAuth） */
   const useDriveSync = ref(false);
 
+  /** @type {Ref<boolean>} @description Teams カレンダー連携（Microsoft Graph）を有効にするか（要 Microsoft OAuth） */
+  const useTeamsCalendar = ref(false);
+
   /** @type {Ref<string[]>} @description 終日タスクをまとめて通知する時刻（'HH:mm'、複数指定可・空なら通知しない） */
   const taskNotificationTimes = ref([...DEFAULT_TASK_NOTIFICATION_TIMES]);
 
@@ -474,6 +477,7 @@ export const useUserStore = defineStore('user', () => {
       usePhotoSharing: usePhotoSharing.value,
       usePeopleApi: usePeopleApi.value,
       useDriveSync: useDriveSync.value,
+      useTeamsCalendar: useTeamsCalendar.value,
       taskNotificationTimes: taskNotificationTimes.value,
       uiFontFamily: uiFontFamily.value,
       calendarFontFamily: calendarFontFamily.value,
@@ -499,7 +503,7 @@ export const useUserStore = defineStore('user', () => {
 
   /** 現在の設定スナップショットを返す（Drive 同期など外部永続化用。デバイス固有の機能フラグは含めない） */
   function exportSettings() {
-    const { usePhotoSharing: _p, usePeopleApi: _pp, useDriveSync: _d, ...syncable } = buildSettingsSnapshot();
+    const { usePhotoSharing: _p, usePeopleApi: _pp, useDriveSync: _d, useTeamsCalendar: _t, ...syncable } = buildSettingsSnapshot();
     return syncable;
   }
 
@@ -531,6 +535,7 @@ export const useUserStore = defineStore('user', () => {
     if (typeof saved.usePhotoSharing === 'boolean') usePhotoSharing.value = saved.usePhotoSharing;
     if (typeof saved.usePeopleApi === 'boolean') usePeopleApi.value = saved.usePeopleApi;
     if (typeof saved.useDriveSync === 'boolean') useDriveSync.value = saved.useDriveSync;
+    if (typeof saved.useTeamsCalendar === 'boolean') useTeamsCalendar.value = saved.useTeamsCalendar;
     if (Array.isArray(saved.taskNotificationTimes)) taskNotificationTimes.value = normalizeTaskNotificationTimes(saved.taskNotificationTimes);
     if (typeof saved.uiFontFamily === 'string' && Object.hasOwn(USER_FONT_FAMILIES, saved.uiFontFamily)) {
       uiFontFamily.value = saved.uiFontFamily;
@@ -577,8 +582,8 @@ export const useUserStore = defineStore('user', () => {
    */
   async function applyRemoteSettings(saved) {
     if (!saved || typeof saved !== 'object') return;
-    // 写真共有・連絡先連携・Drive 同期はデバイス固有の状態なのでリモート値を適用しない
-    const { usePhotoSharing: _p, usePeopleApi: _pp, useDriveSync: _d, ...remote } = saved;
+    // 写真共有・連絡先連携・Drive 同期・Teams 連携はデバイス固有の状態なのでリモート値を適用しない
+    const { usePhotoSharing: _p, usePeopleApi: _pp, useDriveSync: _d, useTeamsCalendar: _t, ...remote } = saved;
     applySettingsData(remote);
     await saveSettings();
   }
@@ -690,6 +695,12 @@ export const useUserStore = defineStore('user', () => {
   /** @param {boolean} enabled Drive への設定同期を有効にするか（有効化は OAuth 認証後にのみ行う） */
   function setUseDriveSync(enabled) {
     useDriveSync.value = Boolean(enabled);
+    saveSettings();
+  }
+
+  /** @param {boolean} enabled Teams カレンダー連携を有効にするか（有効化は OAuth 認証後にのみ行う） */
+  function setUseTeamsCalendar(enabled) {
+    useTeamsCalendar.value = Boolean(enabled);
     saveSettings();
   }
 
@@ -922,6 +933,7 @@ export const useUserStore = defineStore('user', () => {
     usePhotoSharing,
     usePeopleApi,
     useDriveSync,
+    useTeamsCalendar,
     uiFontFamily,
     calendarFontFamily,
     uiTextSize,
@@ -985,6 +997,7 @@ export const useUserStore = defineStore('user', () => {
     setUsePhotoSharing,
     setUsePeopleApi,
     setUseDriveSync,
+    setUseTeamsCalendar,
     taskNotificationTimes,
     setTaskNotificationTimes,
     openUserDialog,

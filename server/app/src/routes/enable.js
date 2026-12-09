@@ -14,6 +14,7 @@ import {
 import { redis } from '@/services/redis.js';
 import { getSession, upsertGrant } from '@/services/realm.js';
 import { getOAuth2Client } from '@/services/google.js';
+import { exchangeMicrosoftCode } from '@/services/microsoft.js';
 import { errMessage } from '@/services/utils.js';
 
 /**
@@ -70,15 +71,25 @@ export const registerEnableRoutes = (app) => {
 
     try {
       const cfg = ADDITIONAL_AUTH[grantType];
-      const client = getOAuth2Client(redirectUriForHost(host, '/enable'));
-      const { tokens } = await client.getToken(code);
+      if (cfg.provider === 'microsoft') {
+        const tokens = await exchangeMicrosoftCode(code, redirectUriForHost(host, '/enable'));
+        upsertGrant(session.userId, grantType, {
+          scopes: tokens.scope ? tokens.scope.split(' ') : cfg.scopes,
+          accessToken: tokens.access_token ?? null,
+          refreshToken: tokens.refresh_token ?? null,
+          expiresAt: tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000) : null,
+        });
+      } else {
+        const client = getOAuth2Client(redirectUriForHost(host, '/enable'));
+        const { tokens } = await client.getToken(code);
 
-      upsertGrant(session.userId, grantType, {
-        scopes: tokens.scope ? tokens.scope.split(' ') : cfg.scopes,
-        accessToken: tokens.access_token ?? null,
-        refreshToken: tokens.refresh_token ?? null,
-        expiresAt: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
-      });
+        upsertGrant(session.userId, grantType, {
+          scopes: tokens.scope ? tokens.scope.split(' ') : cfg.scopes,
+          accessToken: tokens.access_token ?? null,
+          refreshToken: tokens.refresh_token ?? null,
+          expiresAt: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+        });
+      }
     } catch (err) {
       console.error(`Failed to exchange ${grantType} authorization code:`, errMessage(err));
       return redirectTo('unauthorized');

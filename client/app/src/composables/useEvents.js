@@ -18,6 +18,8 @@ import { runEventOperation } from '@/services/event-sync-worker.js';
 import { parseEventTags, stripTagsFromDescription } from '@/services/event-tags.js';
 import { isCustomHolidayEvent } from '@/services/custom-holidays.js';
 import { eventsFetchCalendarId, eventsQueryForCalendar, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
+import { isTeamsCalendarId, toTeamsEvent } from '@/services/teams-calendar.js';
+import * as graphAPI from '@/services/microsoft-graph-api.js';
 import { needsTaskPrivacyFix } from '@/services/task-events.js';
 
 /** @type {boolean} オフライン同期の初期化済みフラグ */
@@ -209,28 +211,47 @@ export function useEvents() {
       .month(monthIndex + 1)
       .date(1)
       .toISOString();
-    /** @type {Awaited<ReturnType<typeof gCalAPI.listEventsBatch>>} */
-    let results = [];
-    try {
-      results = await gCalAPI.listEventsBatch(
-        authStore.token,
-        targets.map(({ gCalId }) => {
-          // 誕生日カレンダーの仮想エントリはイベント本体が primary 上にあるため取得先を差し替える
-          const entry = calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalId);
-          // singleEvents で繰り返しイベントを発生回ごとのインスタンスに展開する
-          // （外すとマスターが初回日付で返り、当月に表示されない）
-          return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { singleEvents: true, orderBy: 'startTime', ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
-        }),
-      );
-    } catch (error) {
-      // バッチ自体の失敗（BFF 到達不可など）はローカル表示分だけで続行する
-      console.warn('Event list could not be refreshed. Using offline data.', error);
+    // Teams の仮想カレンダーは Google の events.list ではなく Microsoft Graph の
+    // calendarView で取得するため、ターゲットを振り分けて結果を key で突き合わせる
+    const googleTargets = targets.filter(({ gCalId }) => !isTeamsCalendarId(gCalId));
+    const teamsTargets = targets.filter(({ gCalId }) => isTeamsCalendarId(gCalId));
+    /** @type {Map<string, {ok: boolean, items: any[]}>} ターゲット key → 取得結果 */
+    const resultByKey = new Map();
+    if (googleTargets.length) {
+      try {
+        const results = await gCalAPI.listEventsBatch(
+          authStore.token,
+          googleTargets.map(({ gCalId }) => {
+            // 誕生日カレンダーの仮想エントリはイベント本体が primary 上にあるため取得先を差し替える
+            const entry = calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalId);
+            // singleEvents で繰り返しイベントを発生回ごとのインスタンスに展開する
+            // （外すとマスターが初回日付で返り、当月に表示されない）
+            return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { singleEvents: true, orderBy: 'startTime', ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
+          }),
+        );
+        googleTargets.forEach(({ key }, index) => resultByKey.set(key, results[index] ?? { ok: false, items: [] }));
+      } catch (error) {
+        // バッチ自体の失敗（BFF 到達不可など）はローカル表示分だけで続行する
+        console.warn('Event list could not be refreshed. Using offline data.', error);
+      }
     }
+    // Graph 側は既定カレンダー 1 件分を calendarView から取る（発生回展開は Graph が行う）
+    await Promise.all(
+      teamsTargets.map(async ({ gCalId, key }) => {
+        try {
+          const items = await graphAPI.listCalendarView(authStore.msToken, { startDateTime: timeMin, endDateTime: timeMax });
+          resultByKey.set(key, { ok: true, items });
+        } catch (error) {
+          console.warn('Teams calendar events could not be refreshed. Using offline data.', gCalId, error);
+          resultByKey.set(key, { ok: false, items: [] });
+        }
+      }),
+    );
     /** @type {Map<string, HandyCalendarEvent[]>} API 取得に成功したカレンダー ID → その月のイベント一覧（保存イベントへまとめて反映するため） */
     const succeeded = new Map();
-    results.forEach((result, index) => {
-      const { gCalId, key } = targets[index];
-      if (!result.ok) {
+    targets.forEach(({ gCalId, key }) => {
+      const result = resultByKey.get(key);
+      if (!result?.ok) {
         console.warn('Event list could not be refreshed. Using offline data.', gCalId);
         return;
       }
@@ -239,8 +260,8 @@ export function useEvents() {
       // 本体が置かれている他カレンダー（primary など）の一覧からは除く。
       // cancelled は繰り返しの削除済みインスタンスなので表示しない
       const fetched = result.items
-        .filter((/** @type {GoogleCalendarEvent} */ evt) => evt.status !== 'cancelled' && (isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday'))
-        .map((/** @type {GoogleCalendarEvent} */ evt) => toHandyEvent(evt, gCalId, calendarColor))
+        .filter((/** @type {any} */ evt) => (isTeamsCalendarId(gCalId) ? !evt.isCancelled : evt.status !== 'cancelled' && (isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday')))
+        .map((/** @type {any} */ evt) => (isTeamsCalendarId(gCalId) ? toTeamsEvent(evt, gCalId, calendarColor) : toHandyEvent(evt, gCalId, calendarColor)))
         .filter((event) => !isRecentlyRemovedEvent(event));
       // タスクの非公開固定が入る前に作られたイベントを修復する。
       // 一覧・保存データへ先に反映し、PATCH が失敗した場合は次回取得で実状態に戻る
@@ -404,6 +425,14 @@ export function useEvents() {
     if (storedEvent) return storedEvent;
     if (userStore.isOffline || !authStore.isAuthenticated) return null;
     try {
+      // Teams カレンダーのイベントは Microsoft Graph から取得する
+      if (isTeamsCalendarId(gCalendarId)) {
+        const graphEvent = await graphAPI.getEvent(authStore.msToken, gEventId);
+        if (!graphEvent) return null;
+        const teamsResult = toTeamsEvent(graphEvent, gCalendarId, calendarStore.getCalendarColor(gCalendarId));
+        await upsertStoredEvent(teamsResult);
+        return teamsResult;
+      }
       // 誕生日イベントの本体は別カレンダー（仮想エントリなら primary）にあるため取得先を解決する
       const fetchCalId = eventsFetchCalendarId(calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalendarId) ?? gCalendarId) ?? gCalendarId;
       const event = await gCalAPI.getEvent(authStore.token, fetchCalId, gEventId);
@@ -626,23 +655,28 @@ export function useEvents() {
     if (!query || userStore.isOffline || !authStore.token) return [];
     /** @type {Map<string, HandyCalendarEvent>} */
     const found = new Map();
+    // Teams の仮想カレンダーは Google の検索対象にできないため分けて扱う
+    const googleCals = calendarStore.list.filter((/** @type {any} */ cal) => !isTeamsCalendarId(cal.id));
+    const teamsCals = calendarStore.list.filter((/** @type {any} */ cal) => isTeamsCalendarId(cal.id));
     /** @type {Awaited<ReturnType<typeof gCalAPI.listEventsBatch>>} */
     let results = [];
-    try {
-      results = await gCalAPI.listEventsBatch(
-        authStore.token,
-        calendarStore.list.map((/** @type {any} */ cal) => ({ calendarId: eventsFetchCalendarId(cal), query: eventsQueryForCalendar(cal.id, { q: query, singleEvents: true }) })),
-      );
-    } catch (error) {
-      console.warn('Event search failed.', error);
-      return [];
+    if (googleCals.length) {
+      try {
+        results = await gCalAPI.listEventsBatch(
+          authStore.token,
+          googleCals.map((/** @type {any} */ cal) => ({ calendarId: eventsFetchCalendarId(cal), query: eventsQueryForCalendar(cal.id, { q: query, singleEvents: true }) })),
+        );
+      } catch (error) {
+        console.warn('Event search failed.', error);
+        return [];
+      }
     }
     results.forEach((result, index) => {
       if (!result.ok) {
-        console.warn('Event search failed for a calendar.', calendarStore.list[index]?.id);
+        console.warn('Event search failed for a calendar.', googleCals[index]?.id);
         return;
       }
-      const gCalId = calendarStore.list[index].id;
+      const gCalId = googleCals[index].id;
       const calendarColor = calendarStore.getCalendarColor(gCalId);
       result.items.forEach((/** @type {GoogleCalendarEvent} */ evt) => {
         // cancelled は繰り返しの削除済みインスタンス。
@@ -653,6 +687,20 @@ export function useEvents() {
         if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);
       });
     });
+    // Teams カレンダーの検索は Graph の $search で行う（失敗しても他カレンダーの結果は返す）
+    for (const cal of teamsCals) {
+      try {
+        const items = await graphAPI.searchEvents(authStore.msToken, query);
+        const calendarColor = calendarStore.getCalendarColor(cal.id);
+        items.forEach((/** @type {any} */ evt) => {
+          if (evt.isCancelled) return;
+          const handy = toTeamsEvent(evt, cal.id, calendarColor);
+          if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);
+        });
+      } catch (error) {
+        console.warn('Teams event search failed.', cal.id, error);
+      }
+    }
     return Array.from(found.values()).sort((a, b) => a.startDateTime.unix() - b.startDateTime.unix());
   }
 

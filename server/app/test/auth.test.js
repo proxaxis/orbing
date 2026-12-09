@@ -37,6 +37,7 @@ const {
   upsertGrant,
   getGrant,
 } = await import('@/index.js');
+const { isMicrosoftConfigured } = await import('@/services/microsoft.js');
 
 let redisAvailable = false;
 
@@ -295,6 +296,94 @@ describe('GET /auth/drive', () => {
   });
 });
 
+describe('GET /auth/microsoft', () => {
+  it('redirects to /login when there is no session', async () => {
+    const res = await app.request('/auth/microsoft');
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), '/login');
+  });
+
+  it('returns 501 when Microsoft integration is not configured', async (t) => {
+    if (isMicrosoftConfigured()) {
+      t.skip('Microsoft integration is configured in this environment');
+      return;
+    }
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      const res = await app.request('/auth/microsoft', {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(res.status, 501);
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+
+  it('redirects to Microsoft with Calendars.Read scope when configured', async (t) => {
+    if (!isMicrosoftConfigured()) {
+      t.skip('Microsoft integration is not configured');
+      return;
+    }
+    if (!redisAvailable) {
+      t.skip('Redis is not reachable');
+      return;
+    }
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      const res = await app.request('/auth/microsoft', {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(res.status, 302);
+      const location = res.headers.get('location');
+      assert.ok(location, 'Location header should be present');
+      const url = new URL(location);
+      assert.equal(url.hostname, 'login.microsoftonline.com');
+      const scope = url.searchParams.get('scope') ?? '';
+      assert.match(scope, /Calendars\.Read/);
+      assert.match(scope, /offline_access/);
+      const state = url.searchParams.get('state');
+      assert.ok(state);
+      await redis.del(`auth-state:${state}`);
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+});
+
+describe('GET /api/token?t=microsoft', () => {
+  it('returns 404 MICROSOFT_NOT_AUTHORIZED without a microsoft grant', async () => {
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      const res = await app.request('/api/token?t=microsoft', {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(res.status, 404);
+      assert.deepEqual(await res.json(), { error: 'MICROSOFT_NOT_AUTHORIZED' });
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+
+  it('returns the stored access token when the microsoft grant is still valid', async () => {
+    const { userId, sessionId, cookie } = await createLogin();
+    try {
+      upsertGrant(userId, 'microsoft', {
+        accessToken: 'ms-access-token',
+        refreshToken: 'rt',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const res = await app.request('/api/token?t=microsoft', {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { gAccessToken: 'ms-access-token' });
+    } finally {
+      cleanupLogin(userId, sessionId);
+    }
+  });
+});
+
 describe('GET /api/token?t=drive', () => {
   it('returns 404 DRIVE_NOT_AUTHORIZED without a drive grant', async () => {
     const { userId, sessionId, cookie } = await createLogin();
@@ -405,7 +494,7 @@ describe('GET /api/grants', () => {
       const res = await app.request('/api/grants', { headers: { Cookie: cookie } });
       assert.equal(res.status, 200);
       const { grants } = await res.json();
-      for (const type of ['main', 'photo-sharing', 'people', 'drive']) {
+      for (const type of ['main', 'photo-sharing', 'people', 'drive', 'microsoft']) {
         assert.deepEqual(grants[type], { authorized: false, scopes: [] });
       }
     } finally {
