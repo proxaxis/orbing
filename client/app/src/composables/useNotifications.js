@@ -126,7 +126,8 @@ export function reminderMinutesOf(evt, calendar) {
  * @returns {Dayjs|null}
  */
 export function eventStartOf(evt) {
-  const raw = evt?.raw?.start?.dateTime ?? evt?.raw?.start?.date ?? evt?.start?.dateTime ?? evt?.start?.date ?? evt?.startDateTime ?? null;
+  // startDateTime は休日調整適用後の表示日時を持つため最優先（未適用イベントでは raw.start と同値）
+  const raw = evt?.startDateTime ?? evt?.start?.dateTime ?? evt?.start?.date ?? evt?.raw?.start?.dateTime ?? evt?.raw?.start?.date ?? null;
   if (raw === null || raw === undefined || raw === '') return null;
   const parsed = dayjs(raw);
   return parsed.isValid() ? parsed : null;

@@ -117,3 +117,26 @@ export function moveToPreviousWeekday(date, holidays = []) {
   while (result.day() === 0 || result.day() === 6 || holidaySet.has(result.format('YYYYMMDD'))) result = result.subtract(1, 'day');
   return result;
 }
+
+/**
+ * 繰り返しイベントの "休日の扱い" (X-HANDY-HOLIDAY-ADJUSTMENT) を発生インスタンスへ適用する。
+ * singleEvents で展開済みのインスタンスが休日に当たるとき、次または前の平日へ開始・終了を丸ごとずらす。
+ * インスタンスはマスターの extendedProperties を引き継ぐため raw から判定できる。
+ * 調整対象でない・非休日なら入力をそのまま返す
+ * @param {HandyCalendarEvent} event 変換済みイベント（raw に API イベントを保持する想定）
+ * @param {{holidays?: Set<string>, weekendDayIndexes?: Set<number>}} [ctx] holidays は YYYY-MM-DD キーの集合, weekendDayIndexes は休日扱いの曜日（0=日〜6=土）
+ * @returns {HandyCalendarEvent}
+ */
+export function applyHolidayAdjustment(event, { holidays = new Set(), weekendDayIndexes = new Set([0, 6]) } = {}) {
+  const mode = event?.raw?.extendedProperties?.shared?.[HOLIDAY_ADJUSTMENT_PROPERTY];
+  if (mode !== 'NEXT_WEEKDAY' && mode !== 'PREVIOUS_WEEKDAY') return event;
+  const isNonWorkingDay = (/** @type {Dayjs} */ date) => weekendDayIndexes.has(date.day()) || holidays.has(date.format('YYYY-MM-DD'));
+  if (!isNonWorkingDay(event.startDateTime)) return event;
+  const direction = mode === 'NEXT_WEEKDAY' ? 1 : -1;
+  // 連続した休日（祝日＋週末など）をまとめて越える。31 日で打ち切り
+  let adjusted = event.startDateTime;
+  for (let i = 0; i < 31 && isNonWorkingDay(adjusted); i += 1) adjusted = adjusted.add(direction, 'day');
+  if (adjusted.isSame(event.startDateTime)) return event;
+  const shift = adjusted.diff(event.startDateTime, 'millisecond');
+  return { ...event, startDateTime: adjusted, endDateTime: event.endDateTime.add(shift, 'millisecond') };
+}

@@ -16,7 +16,9 @@ import { CACHE_KEYS, SYNC_TAGS, registerBackgroundSync, writeCache } from '@/com
 import { getStoredEvents, processEventOperations, readEventOperations, removeStoredEvent, storedEventsForMonth, upsertStoredEvent, writeEventOperations } from '@/services/event-offline.js';
 import { runEventOperation } from '@/services/event-sync-worker.js';
 import { parseEventTags, stripTagsFromDescription } from '@/services/event-tags.js';
-import { isCustomHolidayEvent } from '@/services/custom-holidays.js';
+import { isCustomHolidayEvent, holidayDatesOf } from '@/services/custom-holidays.js';
+import { japaneseHolidayDates } from '@/services/japanese-holidays.js';
+import { applyHolidayAdjustment } from '@/services/rrule.js';
 import { eventsFetchCalendarId, eventsQueryForCalendar, isBirthdayCalendarId } from '@/services/birthday-calendar.js';
 import { isTeamsCalendarId, toTeamsEvent } from '@/services/teams-calendar.js';
 import * as graphAPI from '@/services/microsoft-graph-api.js';
@@ -150,6 +152,31 @@ function toHandyEvent(evt, calendarId, calendarColor) {
 }
 
 /**
+ * 休日調整の判定に使う祝日・カスタム休日・休日曜日の集合を組み立てる
+ * @param {Dayjs|Date|string} rangeStart 判定対象期間の開始（ずらし分を含めた余白を持たせる）
+ * @param {Dayjs|Date|string} rangeEnd 期間の終了
+ * @param {any[]} [extraItems] 保存済みイベントに加えてカスタム休日として判定したい API 生イベント
+ * @returns {Promise<{holidays: Set<string>, weekendDayIndexes: Set<number>}>}
+ */
+async function holidayContext(rangeStart, rangeEnd, extraItems = []) {
+  const holidays = japaneseHolidayDates(rangeStart, rangeEnd);
+  // 個人設定の "休日の曜日" を非稼働日とし、未設定なら土日を使う
+  const weekendDayIndexes = new Set(useUserStore().weekendDays.map((/** @type {{index: number}} */ day) => day.index));
+  if (!weekendDayIndexes.size) {
+    weekendDayIndexes.add(0);
+    weekendDayIndexes.add(6);
+  }
+  // カスタム休日は保存済みイベントと、今回取得分の両方から拾う（初回フェッチでも反映されるように）
+  for (const evt of await getStoredEvents()) {
+    if (isCustomHolidayEvent(evt)) holidayDatesOf(evt).forEach((date) => holidays.add(date));
+  }
+  for (const raw of extraItems) {
+    if (isCustomHolidayEvent(raw)) holidayDatesOf(toHandyEvent(raw, 'custom-holidays', {})).forEach((date) => holidays.add(date));
+  }
+  return { holidays, weekendDayIndexes };
+}
+
+/**
  * イベントの CRUD・一覧取得・オフライン同期のコンポーザブル
  * @returns {Object} イベント操作関数群
  */
@@ -211,6 +238,9 @@ export function useEvents() {
       .month(monthIndex + 1)
       .date(1)
       .toISOString();
+    // 休日調整（次/前の平日へずらす）で前月発生分が当月へ入り込むケースがあるため、
+    // Google 側の取得窓は 11 日分だけ前倒しする（連休＋週末の最長ずらし幅をカバー）
+    const fetchTimeMin = dayjs(timeMin).subtract(11, 'day').toISOString();
     // Teams の仮想カレンダーは Google の events.list ではなく Microsoft Graph の
     // calendarView で取得するため、ターゲットを振り分けて結果を key で突き合わせる
     const googleTargets = targets.filter(({ gCalId }) => !isTeamsCalendarId(gCalId));
@@ -226,7 +256,7 @@ export function useEvents() {
             const entry = calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalId);
             // singleEvents で繰り返しイベントを発生回ごとのインスタンスに展開する
             // （外すとマスターが初回日付で返り、当月に表示されない）
-            return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { singleEvents: true, orderBy: 'startTime', ...eventsQueryForCalendar(gCalId, query), timeMin, timeMax } };
+            return { calendarId: eventsFetchCalendarId(entry ?? gCalId), query: { singleEvents: true, orderBy: 'startTime', ...eventsQueryForCalendar(gCalId, query), timeMin: fetchTimeMin, timeMax } };
           }),
         );
         googleTargets.forEach(({ key }, index) => resultByKey.set(key, results[index] ?? { ok: false, items: [] }));
@@ -247,6 +277,13 @@ export function useEvents() {
         }
       }),
     );
+    // 休日調整の判定に使う祝日・休日曜日・カスタム休日の集合。
+    // ずらしで月境をまたぐため前後に余白を持たせ、今回取得分のカスタム休日も判定に含める
+    const holidayCtx = await holidayContext(
+      dayjs(timeMin).subtract(20, 'day'),
+      dayjs(timeMax).add(20, 'day'),
+      [...resultByKey.values()].flatMap((result) => result.items),
+    );
     /** @type {Map<string, HandyCalendarEvent[]>} API 取得に成功したカレンダー ID → その月のイベント一覧（保存イベントへまとめて反映するため） */
     const succeeded = new Map();
     targets.forEach(({ gCalId, key }) => {
@@ -261,7 +298,7 @@ export function useEvents() {
       // cancelled は繰り返しの削除済みインスタンスなので表示しない
       const fetched = result.items
         .filter((/** @type {any} */ evt) => (isTeamsCalendarId(gCalId) ? !evt.isCancelled : evt.status !== 'cancelled' && (isBirthdayCalendarId(gCalId) || evt.eventType !== 'birthday')))
-        .map((/** @type {any} */ evt) => (isTeamsCalendarId(gCalId) ? toTeamsEvent(evt, gCalId, calendarColor) : toHandyEvent(evt, gCalId, calendarColor)))
+        .map((/** @type {any} */ evt) => (isTeamsCalendarId(gCalId) ? toTeamsEvent(evt, gCalId, calendarColor) : applyHolidayAdjustment(toHandyEvent(evt, gCalId, calendarColor), holidayCtx)))
         .filter((event) => !isRecentlyRemovedEvent(event));
       // タスクの非公開固定が入る前に作られたイベントを修復する。
       // 一覧・保存データへ先に反映し、PATCH が失敗した場合は次回取得で実状態に戻る
@@ -302,8 +339,13 @@ export function useEvents() {
             // 直近に削除したイベントは API 一覧の遅延で復活させない
             if (isRecentlyRemovedEvent(event)) return false;
             const apiUpdated = apiUpdatedByKey.get(eventKeyOf(event));
-            // API 一覧に無いイベントはサーバ側の削除・月外移動を反映して落とす
-            if (apiUpdated === undefined) return false;
+            // API 一覧に無いイベントはサーバ側の削除・月外移動を反映して落とす。
+            // ただし休日調整で月境を越えて移動したインスタンスは、元の発生日が取得窓
+            // （fetchTimeMin〜timeMax）の外側にあるため当月フェッチでは存在確認ができない → 落とさない
+            if (apiUpdated === undefined) {
+              const originalStart = dayjs(event.raw?.start?.dateTime ?? event.raw?.start?.date);
+              return originalStart.isValid() && (originalStart.isBefore(dayjs(fetchTimeMin)) || !originalStart.isBefore(dayjs(timeMax)));
+            }
             // ローカル保存版の方が新しい（更新直後で list 未反映）なら残す
             return updatedStampOf(event) > apiUpdated;
           });
@@ -437,7 +479,9 @@ export function useEvents() {
       const fetchCalId = eventsFetchCalendarId(calendarStore.list.find((/** @type {any} */ cal) => cal.id === gCalendarId) ?? gCalendarId) ?? gCalendarId;
       const event = await gCalAPI.getEvent(authStore.token, fetchCalId, gEventId);
       if (!event) return null;
-      const result = { ...toHandyEvent(event, gCalendarId, calendarStore.getCalendarColor(gCalendarId)), timeZone: event.start?.timeZone ?? undefined };
+      const handy = toHandyEvent(event, gCalendarId, calendarStore.getCalendarColor(gCalendarId));
+      const detailCtx = await holidayContext(handy.startDateTime.subtract(35, 'day'), handy.startDateTime.add(35, 'day'), [event]);
+      const result = { ...applyHolidayAdjustment(handy, detailCtx), timeZone: event.start?.timeZone ?? undefined };
       await upsertStoredEvent(result);
       return result;
     } catch (error) {
@@ -671,6 +715,8 @@ export function useEvents() {
         return [];
       }
     }
+    /** @type {{evt: GoogleCalendarEvent, gCalId: string, calendarColor: {colorId?: string, backgroundColor?: string, foregroundColor?: string}}[]} */
+    const googleItems = [];
     results.forEach((result, index) => {
       if (!result.ok) {
         console.warn('Event search failed for a calendar.', googleCals[index]?.id);
@@ -683,10 +729,29 @@ export function useEvents() {
         // 誕生日イベントは「特別な日」カレンダー側の検索結果で拾うため他カレンダーからは除く
         if (evt.status === 'cancelled') return;
         if (!isBirthdayCalendarId(gCalId) && evt.eventType === 'birthday') return;
-        const handy = toHandyEvent(evt, gCalId, calendarColor);
-        if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);
+        googleItems.push({ evt, gCalId, calendarColor });
       });
     });
+    if (googleItems.length) {
+      // 検索結果は期間指定なしで返るため、見つかったインスタンスの期間から休日集合を組み立てる
+      const spanStart = googleItems.reduce((/** @type {Dayjs|null} */ min, { evt }) => {
+        const start = dayjs(evt.start?.dateTime ?? evt.start?.date);
+        return !min || start.isBefore(min) ? start : min;
+      }, null);
+      const spanEnd = googleItems.reduce((/** @type {Dayjs|null} */ max, { evt }) => {
+        const end = dayjs(evt.end?.dateTime ?? evt.end?.date);
+        return !max || end.isAfter(max) ? end : max;
+      }, null);
+      const searchHolidayCtx = await holidayContext(
+        spanStart.subtract(15, 'day'),
+        spanEnd.add(15, 'day'),
+        googleItems.map(({ evt }) => evt),
+      );
+      googleItems.forEach(({ evt, gCalId, calendarColor }) => {
+        const handy = applyHolidayAdjustment(toHandyEvent(evt, gCalId, calendarColor), searchHolidayCtx);
+        if (!isCustomHolidayEvent(handy)) found.set(`${handy.calendarId}:${handy.id}`, handy);
+      });
+    }
     // Teams カレンダーの検索は Graph の $search で行う（失敗しても他カレンダーの結果は返す）
     for (const cal of teamsCals) {
       try {
