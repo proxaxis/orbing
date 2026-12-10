@@ -64,3 +64,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-09 ae86571 feat/teams-calendar を main へマージ (Microsoft Graph Teams カレンダー連携). 本番 BFF 再デプロイ + orbit-client Workers b9b6149b デプロイ済み, /auth/microsoft 動作確認済み
 
 - 2026-12-10 4bcc7fc versionCode 4 の AAB ビルド (docs/store/orbing-release-1.0-vc4.aab). Microsoft Graph Teams カレンダー連携を含む main ブランチのリリース
+
+- 2026-12-10 3e5fea6 リリースノートに versionCode 4 のエントリを追記 (Teams カレンダー連携を追加点として記載)
