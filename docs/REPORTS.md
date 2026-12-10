@@ -66,3 +66,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-10 4bcc7fc versionCode 4 の AAB ビルド (docs/store/orbing-release-1.0-vc4.aab). Microsoft Graph Teams カレンダー連携を含む main ブランチのリリース
 
 - 2026-12-10 3e5fea6 リリースノートに versionCode 4 のエントリを追記 (Teams カレンダー連携を追加点として記載)
+
+- 2026-12-10 93cd602 繰り返しイベントの "休日の扱い" (X-HANDY-HOLIDAY-ADJUSTMENT) を発生インスタンスへ適用. 保存だけで未実装だった NEXT/PREVIOUS_WEEKDAY のずらしを applyHolidayAdjustment で実装し, 月取得・検索・個別取得・通知へ反映. 月境をまたぐ発生回のため取得窓を 11 日前倒しし, 書き戻しで消えないよう元の発生日でガード (client 255 テスト パス)
