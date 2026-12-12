@@ -10,6 +10,7 @@ import UserConfigViewAccountSection from '@/components/items/UserConfigViewAccou
 import UserConfigViewPhotoSharingSection from '@/components/items/UserConfigViewPhotoSharingSection.vue';
 import UserConfigViewPeopleSection from '@/components/items/UserConfigViewPeopleSection.vue';
 import UserConfigViewTeamsSection from '@/components/items/UserConfigViewTeamsSection.vue';
+import UserConfigViewWeatherSection from '@/components/items/UserConfigViewWeatherSection.vue';
 import UserConfigViewDriveSyncSection from '@/components/items/UserConfigViewDriveSyncSection.vue';
 import UserConfigViewLlmSection from '@/components/items/UserConfigViewLlmSection.vue';
 import UserConfigViewNotificationSection from '@/components/items/UserConfigViewNotificationSection.vue';
@@ -249,6 +250,9 @@ function save() {
 
       <AccordionMenu label="Teams 連携">
         <UserConfigViewTeamsSection />
+      </AccordionMenu>
+      <AccordionMenu label="天気">
+        <UserConfigViewWeatherSection />
       </AccordionMenu>
 
       <AccordionMenu label="クラウド同期">

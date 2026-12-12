@@ -12,6 +12,7 @@ import { initTasks } from '@/composables/useTasks.js';
 import { initEventNotifications, rescheduleNotifications } from '@/composables/useNotifications.js';
 import { initRemoteChangeSync, checkRemoteChanges } from '@/composables/useRemoteSync.js';
 import { initShareSync } from '@/composables/useShare.js';
+import { useWeather } from '@/composables/useWeather.js';
 import { useDriveSync } from '@/composables/useDriveSync.js';
 import { scheduleQuickAddWarmup } from '@/composables/useQuickAdd.js';
 import { useTheme } from '@/composables/useTheme.js';
@@ -131,6 +132,8 @@ export function useAppBootstrap() {
     initEventSync();
     initTasks();
     initRemoteChangeSync();
+    // 天気予報は設定に場所があるときだけ取得される（場所変更時は useWeather 側の watch で再取得）
+    void useWeather().initWeather();
     // PWA インストール済みなら自然言語登録用の LLM をバックグラウンドで事前キャッシュする
     scheduleQuickAddWarmup();
     mQueryList = window.matchMedia('(prefers-color-scheme: dark)');

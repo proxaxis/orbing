@@ -386,6 +386,9 @@ export const useUserStore = defineStore('user', () => {
   /** @type {Ref<boolean>} @description Teams カレンダー連携（Microsoft Graph）を有効にするか（要 Microsoft OAuth） */
   const useTeamsCalendar = ref(false);
 
+  /** @type {Ref<string>} @description 天気表示に使う場所の名前（"東京都港区" など。空なら天気を表示しない） */
+  const weatherLocation = ref('');
+
   /** @type {Ref<string[]>} @description 終日タスクをまとめて通知する時刻（'HH:mm'、複数指定可・空なら通知しない） */
   const taskNotificationTimes = ref([...DEFAULT_TASK_NOTIFICATION_TIMES]);
 
@@ -478,6 +481,7 @@ export const useUserStore = defineStore('user', () => {
       usePeopleApi: usePeopleApi.value,
       useDriveSync: useDriveSync.value,
       useTeamsCalendar: useTeamsCalendar.value,
+      weatherLocation: weatherLocation.value,
       taskNotificationTimes: taskNotificationTimes.value,
       uiFontFamily: uiFontFamily.value,
       calendarFontFamily: calendarFontFamily.value,
@@ -536,6 +540,7 @@ export const useUserStore = defineStore('user', () => {
     if (typeof saved.usePeopleApi === 'boolean') usePeopleApi.value = saved.usePeopleApi;
     if (typeof saved.useDriveSync === 'boolean') useDriveSync.value = saved.useDriveSync;
     if (typeof saved.useTeamsCalendar === 'boolean') useTeamsCalendar.value = saved.useTeamsCalendar;
+    if (typeof saved.weatherLocation === 'string') weatherLocation.value = saved.weatherLocation;
     if (Array.isArray(saved.taskNotificationTimes)) taskNotificationTimes.value = normalizeTaskNotificationTimes(saved.taskNotificationTimes);
     if (typeof saved.uiFontFamily === 'string' && Object.hasOwn(USER_FONT_FAMILIES, saved.uiFontFamily)) {
       uiFontFamily.value = saved.uiFontFamily;
@@ -701,6 +706,12 @@ export const useUserStore = defineStore('user', () => {
   /** @param {boolean} enabled Teams カレンダー連携を有効にするか（有効化は OAuth 認証後にのみ行う） */
   function setUseTeamsCalendar(enabled) {
     useTeamsCalendar.value = Boolean(enabled);
+    saveSettings();
+  }
+
+  /** @param {string} location 天気表示に使う場所の名前。空文字で天気表示を止める */
+  function setWeatherLocation(location) {
+    weatherLocation.value = String(location ?? '').trim();
     saveSettings();
   }
 
@@ -934,6 +945,7 @@ export const useUserStore = defineStore('user', () => {
     usePeopleApi,
     useDriveSync,
     useTeamsCalendar,
+    weatherLocation,
     uiFontFamily,
     calendarFontFamily,
     uiTextSize,
@@ -998,6 +1010,7 @@ export const useUserStore = defineStore('user', () => {
     setUsePeopleApi,
     setUseDriveSync,
     setUseTeamsCalendar,
+    setWeatherLocation,
     taskNotificationTimes,
     setTaskNotificationTimes,
     openUserDialog,

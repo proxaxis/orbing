@@ -27,10 +27,13 @@ import IconMagnifyingGlass from '@/components/icons/IconMagnifyingGlass.vue';
 import YearMonthJump from '@/components/YearMonthJump.vue';
 import IconWandMagicSparkles from '@/components/icons/IconWandMagicSparkles.vue';
 import InlineEmoji from '@/components/InlineEmoji.vue';
+import WeatherIcon from '@/components/WeatherIcon.vue';
+import { useWeather } from '@/composables/useWeather.js';
 
 const router = useRouter();
 const userStore = useUserStore();
 const calendarStore = useCalendarStore();
+const { weatherForDate } = useWeather();
 const eventsService = useEvents();
 
 const calendarTextSizeStyle = computed(() => Object.fromEntries(Object.entries(USER_TEXT_SIZE_VALUES[userStore.calendarTextSize]).map(([name, value]) => [`--text-size-${name}`, value])));
@@ -706,7 +709,10 @@ const getDayNumberColor = (day) => {
               <div class="day-num" :style="{ color: getDayNumberColor(day) }">
                 {{ day.date.date() }}
               </div>
-              <span v-if="getDayTaskCount(day.date) > 0" class="task-count-chip" :aria-label="`タスク ${getDayTaskCount(day.date)}件`">+{{ getDayTaskCount(day.date) }}</span>
+              <span v-if="weatherForDate(day.date)" class="day-weather" :aria-label="`天気 最高${weatherForDate(day.date).max}度 最低${weatherForDate(day.date).min}度`">
+                <WeatherIcon :icon="weatherForDate(day.date).icon" />
+                <span class="weather-temp">{{ weatherForDate(day.date).max }}°/{{ weatherForDate(day.date).min }}°</span>
+              </span>
             </div>
             <div class="events-stack">
               <div v-for="(slot, i) in getMonthDayEvents(day.date)" :key="i" class="event-slot">
@@ -737,6 +743,7 @@ const getDayNumberColor = (day) => {
               </div>
             </div>
             <span v-if="getHiddenEventCount(day.date) > 0" class="hidden-event-count" :aria-label="`非表示の予定 ${getHiddenEventCount(day.date)}件`"> +{{ getHiddenEventCount(day.date) }} </span>
+            <span v-if="getDayTaskCount(day.date) > 0" class="task-count-chip" :aria-label="`タスク ${getDayTaskCount(day.date)}件`">+{{ getDayTaskCount(day.date) }}</span>
           </div>
         </div>
       </div>
@@ -982,19 +989,21 @@ $event-bar-radius: 4px;
         padding: 0 var(--space-xxs);
       }
 
-      .task-count-chip {
-        padding: 0 var(--space-xs);
-        border-radius: var(--border-radius);
-        background: var(--bg-2);
-        color: var(--success);
+      .day-weather {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        color: var(--text-light);
         font-size: var(--text-size-xs);
-        font-weight: bold;
         line-height: 1.5;
         z-index: 1;
         pointer-events: none;
         white-space: nowrap;
-        opacity: 0.62;
         margin-right: 2px;
+
+        .weather-temp {
+          letter-spacing: -0.5px;
+        }
       }
     }
 
@@ -1124,6 +1133,27 @@ $event-bar-radius: 4px;
     }
 
     &.is-selected .hidden-event-count {
+      opacity: 1;
+    }
+
+    .task-count-chip {
+      position: absolute;
+      left: 4px;
+      bottom: 2px;
+      padding: 0 var(--space-xs);
+      border-radius: var(--border-radius);
+      background: var(--bg-2);
+      color: var(--success);
+      font-size: var(--text-size-xs);
+      font-weight: bold;
+      line-height: 1.4;
+      opacity: 0.62;
+      z-index: 1;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    &.is-selected .task-count-chip {
       opacity: 1;
     }
 
