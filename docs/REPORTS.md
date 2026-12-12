@@ -72,3 +72,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-10 ed8eac8 Microsoft パブリッシャー認証用の microsoft-identity-association.json を公開. website/app/public/.well-known に配置して orbit-docs (orbing.veruxen.com) へデプロイ, /.well-known/microsoft-identity-association.json が 200 application/json で配信されることを確認
 
 - 2026-12-12 5d98d14 iOS プラットフォーム追加 + GitHub Actions シミュレータビルドワークフロー. @capacitor/ios + cap add ios (SPM), URL スキーム com.veruxen.orbing.app 登録, アイコン・スプラッシュを Orbing ロゴ化. workflow ファイルは PAT の workflow 権限制約でローカルブランチ ios-workflow-backup に退避, 権限更新後に push 予定
+
+- 2026-12-12 1aa006d 月ビューに向こう 1 週間の天気表示を追加. 設定の "天気" セクションで場所名を指定すると Open-Meteo (API キー不要) で座標解決し日別予報を日付セル右上へ表示. 更新は起動時と日付変更時, 予報と座標は IndexedDB キャッシュ. タスクチップはセル左下へ移動, アイコンは FontAwesome Free v7 SVG. 新規テスト 5 件含め全 260 件パス
