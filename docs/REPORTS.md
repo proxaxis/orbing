@@ -70,3 +70,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-10 93cd602 繰り返しイベントの "休日の扱い" (X-HANDY-HOLIDAY-ADJUSTMENT) を発生インスタンスへ適用. 保存だけで未実装だった NEXT/PREVIOUS_WEEKDAY のずらしを applyHolidayAdjustment で実装し, 月取得・検索・個別取得・通知へ反映. 月境をまたぐ発生回のため取得窓を 11 日前倒しし, 書き戻しで消えないよう元の発生日でガード (client 255 テスト パス)
 
 - 2026-12-10 ed8eac8 Microsoft パブリッシャー認証用の microsoft-identity-association.json を公開. website/app/public/.well-known に配置して orbit-docs (orbing.veruxen.com) へデプロイ, /.well-known/microsoft-identity-association.json が 200 application/json で配信されることを確認
+
+- 2026-12-12 6cc7939 iOS プラットフォーム追加 + GitHub Actions シミュレータビルドワークフロー. @capacitor/ios + cap add ios (SPM), URL スキーム com.veruxen.orbing.app 登録, アイコン・スプラッシュを Orbing ロゴ化. workflow ファイルは PAT の workflow 権限制約でローカルブランチ ios-workflow-backup に退避, 権限更新後に push 予定
