@@ -1,0 +1,63 @@
+   name: iOS Simulator Build
+
+   # Apple Developer Program 未加入のため、署名なしのシミュレータ向けビルドのみ行う。
+   # 実機配布が必要になったら署名 secrets (証明書・プロビジョニング) を追加して
+   # -sdk iphoneos の Archive ビルドに切り替える。
+   on:
+     workflow_dispatch:
+
+   jobs:
+     build-ios-simulator:
+       runs-on: macos-15
+       env:
+         VITE_BFF_APP_BASE_URL: https://sv.orbing.veruxen.com
+         VITE_CLIENT_APP_BASE_URL: https://app.orbing.veruxen.com
+       steps:
+         - uses: actions/checkout@v4
+
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 24
+
+         - name: Install client dependencies
+           working-directory: client/app
+           run: npm ci
+
+         # CapApp-SPM の Package.swift が node_modules のローカルパスを参照するため必須
+         - name: Install capacitor dependencies
+           working-directory: client/app/src-capacitor
+           run: npm ci
+
+         # --skip-pkg で UI ビルドのみ実行（実行すると最後に署名必須の Release xcodebuild まで走る）
+         - name: Build web assets
+           working-directory: client/app
+           run: npx quasar build -m capacitor -T ios --skip-pkg
+
+         # www のコピーと SPM パッケージの更新
+         - name: Sync iOS project
+           working-directory: client/app/src-capacitor
+           run: npx cap sync ios
+
+         - name: Build app for iOS Simulator (unsigned)
+           working-directory: client/app/src-capacitor/ios/App
+           run: |
+             xcodebuild \
+               -project App.xcodeproj \
+               -scheme App \
+               -configuration Debug \
+               -sdk iphonesimulator \
+               -destination 'generic/platform=iOS Simulator' \
+               -derivedDataPath DerivedData \
+               CODE_SIGNING_ALLOWED=NO \
+               build
+
+         - name: Package simulator .app
+           working-directory: client/app/src-capacitor/ios/App
+           run: ditto -c -k --sequesterRsrc --keepParent "DerivedData/Build/Products/Debug-iphonesimulator/App.app" orbing-ios-simulator.zip
+
+         - name: Upload artifact
+           uses: actions/upload-artifact@v4
+           with:
+             name: orbing-ios-simulator
+             path: client/app/src-capacitor/ios/App/orbing-ios-simulator.zip
+             retention-days: 30
