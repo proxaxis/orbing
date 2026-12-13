@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { geocodeLocation, suggestLocations, fetchDailyForecast, weatherIconName, WEATHER_FORECAST_DAYS } from '@/services/weather.js';
+import { geocodeLocation, suggestLocations, fetchDailyForecast, weatherIconName, weatherText, WEATHER_FORECAST_DAYS } from '@/services/weather.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -21,6 +21,22 @@ describe('weatherIconName', () => {
     expect(weatherIconName(85)).toBe('IconSnowflake');
     expect(weatherIconName(95)).toBe('IconCloudBolt');
     expect(weatherIconName(99)).toBe('IconCloudBolt');
+  });
+});
+
+describe('weatherText', () => {
+  it('主要な WMO コードを日本語テキストへ対応付ける', () => {
+    expect(weatherText(0)).toBe('快晴');
+    expect(weatherText(1)).toBe('晴れ');
+    expect(weatherText(2)).toBe('晴れ時々曇り');
+    expect(weatherText(3)).toBe('曇り');
+    expect(weatherText(45)).toBe('霧');
+    expect(weatherText(55)).toBe('霧雨');
+    expect(weatherText(61)).toBe('雨');
+    expect(weatherText(65)).toBe('激しい雨');
+    expect(weatherText(73)).toBe('雪');
+    expect(weatherText(75)).toBe('激しい雪');
+    expect(weatherText(95)).toBe('雷雨');
   });
 });
 
@@ -86,21 +102,23 @@ describe('suggestLocations', () => {
 });
 
 describe('fetchDailyForecast', () => {
-  it('日別予報を日付キーのマップに変換する', async () => {
+  it('日別予報を日付キーのマップに変換し、気温を丸める', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({
         daily: {
           time: ['2026-12-12', '2026-12-13'],
           weather_code: [0, 61],
+          temperature_2m_max: [12.6, 9.4],
+          temperature_2m_min: [4.2, 1.8],
         },
       }),
     }));
     vi.stubGlobal('fetch', fetchMock);
 
     const days = await fetchDailyForecast(35.65, 139.73);
-    expect(days['2026-12-12']).toEqual({ code: 0 });
-    expect(days['2026-12-13']).toEqual({ code: 61 });
+    expect(days['2026-12-12']).toEqual({ code: 0, max: 13, min: 4 });
+    expect(days['2026-12-13']).toEqual({ code: 61, max: 9, min: 2 });
     const url = fetchMock.mock.calls[0][0];
     expect(url).toContain(`forecast_days=${WEATHER_FORECAST_DAYS}`);
     expect(url).toContain('weather_code');

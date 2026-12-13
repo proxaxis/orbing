@@ -5,9 +5,11 @@ import dayjs, { toDayjs } from '@/services/dayjs.js';
 import { useUserStore } from '@/stores/user.js';
 import { useCalendarEvents } from '@/composables/useCalendarEvents.js';
 import { useEventActions } from '@/composables/useEventActions.js';
+import { useWeather } from '@/composables/useWeather.js';
 import { moveSelectedDate } from '@/composables/useDateNavigation.js';
 import { isTaskCompleted } from '@/services/task-events.js';
 import IconXMark from '@/components/icons/IconXMark.vue';
+import WeatherIcon from '@/components/WeatherIcon.vue';
 import MenuBar from '@/components/MenuBar.vue';
 import AccordionMenu from '@/components/AccordionMenu.vue';
 import DateEventsViewEventCard from '@/components/items/DateEventsViewEventCard.vue';
@@ -15,6 +17,7 @@ import DateEventsViewEventCard from '@/components/items/DateEventsViewEventCard.
 const router = useRouter();
 const userStore = useUserStore();
 const eventActions = useEventActions();
+const { weatherForDate } = useWeather();
 const props = defineProps({
   collapseMobileSubPane: { type: Function, default: () => {} },
 });
@@ -33,6 +36,9 @@ const visibleEvents = computed(() => events.value.filter((evt) => !isTaskComplet
 
 /** @type {ComputedRef<HandyCalendarEvent[]>} 完了済みタスク（リスト末尾のアコーディオンメニューに表示する） */
 const completedTasks = computed(() => events.value.filter((evt) => isTaskCompleted(evt)));
+
+/** @type {ComputedRef<{icon: string, text: string, max: number, min: number}|null>} 選択中の日付の天気予報（予報期間内のみ） */
+const selectedDateWeather = computed(() => weatherForDate(userStore.nowSelectedDate ?? undefined));
 
 /** @type {Ref<{x:number,y:number}|null>} 日付移動スワイプの開始位置 */
 const swipeStart = ref(null);
@@ -100,6 +106,10 @@ async function onSelectContextMenu(action, evt) {
       <template #center>
         <h2 class="title">
           {{ dayjs(userStore.nowSelectedDate ?? undefined).format('YYYY年 MM月 D日 (ddd)') }} <small>{{ events.length }}件</small>
+          <span v-if="selectedDateWeather" class="day-weather" :aria-label="`天気 ${selectedDateWeather.text} 最高${selectedDateWeather.max}度 最低${selectedDateWeather.min}度`">
+            <WeatherIcon :icon="selectedDateWeather.icon" />
+            <span>{{ selectedDateWeather.text }} {{ selectedDateWeather.max }}°/{{ selectedDateWeather.min }}°</span>
+          </span>
         </h2>
       </template>
       <template #sub>
@@ -136,6 +146,17 @@ ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-xxs);
+}
+
+.title .day-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  margin-left: var(--space-xs);
+  color: var(--text-light);
+  font-size: var(--text-size-xs);
+  font-weight: normal;
+  white-space: nowrap;
 }
 
 li.no-event {

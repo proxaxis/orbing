@@ -9,11 +9,11 @@
  */
 import { ref, watch } from 'vue';
 import dayjs from '@/services/dayjs.js';
-import { geocodeLocation, fetchDailyForecast, weatherIconName } from '@/services/weather.js';
+import { geocodeLocation, fetchDailyForecast, weatherIconName, weatherText } from '@/services/weather.js';
 import { CACHE_KEYS, readCache, writeCache } from '@/composables/useCache.js';
 import { useUserStore } from '@/stores/user.js';
 
-/** @type {import('vue').Ref<Record<string, {icon: string}>>} 日付キー → 予報 */
+/** @type {import('vue').Ref<Record<string, {icon: string, text: string, max: number, min: number}>>} 日付キー → 予報 */
 const forecastByDate = ref({});
 /** @type {import('vue').Ref<boolean>} 予報取得中フラグ */
 const isLoading = ref(false);
@@ -71,7 +71,7 @@ async function refreshWeather() {
     if (!resolvedLocation) return;
     resolvedLabel.value = resolvedLocation.label;
     const days = await fetchDailyForecast(resolvedLocation.latitude, resolvedLocation.longitude);
-    forecastByDate.value = Object.fromEntries(Object.entries(days).map(([date, day]) => [date, { icon: weatherIconName(day.code) }]));
+    forecastByDate.value = Object.fromEntries(Object.entries(days).map(([date, day]) => [date, { icon: weatherIconName(day.code), text: weatherText(day.code), max: day.max, min: day.min }]));
     resolveError.value = '';
     await writeCache(CACHE_KEYS.WEATHER, { location, coords: userStore.weatherCoords, resolvedLocation, days: forecastByDate.value });
   } catch (error) {
@@ -121,7 +121,7 @@ export function useWeather() {
   /**
    * 指定日の予報を返す（予報期間外や未設定なら null）
    * @param {Dayjs|string} date 対象日
-   * @returns {{icon: string}|null}
+   * @returns {{icon: string, text: string, max: number, min: number}|null}
    */
   function weatherForDate(date) {
     const key = dayjs(date).format('YYYY-MM-DD');
