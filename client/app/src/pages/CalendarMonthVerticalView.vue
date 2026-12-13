@@ -27,7 +27,7 @@ import IconCaretLeft from '@/components/icons/IconCaretLeft.vue';
 import IconCaretRight from '@/components/icons/IconCaretRight.vue';
 import IconBars from '@/components/icons/IconBars.vue';
 import IconGear from '@/components/icons/IconGear.vue';
-import IconUserGroup from '@/components/icons/IconUserGroup.vue';
+
 import IconBarsStaggered from '@/components/icons/IconBarsStaggered.vue';
 import IconCalendarDays from '@/components/icons/IconCalendarDays.vue';
 import IconArrowRotateLeft from '@/components/icons/IconArrowRotateLeft.vue';
@@ -205,11 +205,6 @@ const gridStyle = computed(() => {
   }
   return { gridTemplateRows: rows.join(' ') };
 });
-
-/** @param {HandyCalendarEvent} evt @returns {boolean} 自分以外の参加者がいるか */
-function hasOtherAttendees(evt) {
-  return evt.raw?.attendees?.some((attendee) => !attendee.self) ?? false;
-}
 
 /** @type {{key: string, delta: number|null, smooth: boolean}|null} グリッド再生成後に復元するスクロール位置 */
 let pendingScroll = null;
@@ -860,7 +855,6 @@ onUnmounted(() => {
                     <i v-if="isDotEventBar(slot.event)" class="event-dot" :style="{ backgroundColor: getEventDotColor(slot.event) }"></i>
                     <InlineEmoji :emoji="slot.event.icon" />
                     {{ slot.event.summary }}
-                    <IconUserGroup v-if="hasOtherAttendees(slot.event)" size="0.75rem" />
                   </span>
                 </div>
               </div>

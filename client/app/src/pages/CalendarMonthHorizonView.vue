@@ -18,7 +18,7 @@ import IconCaretLeft from '@/components/icons/IconCaretLeft.vue';
 import IconCaretRight from '@/components/icons/IconCaretRight.vue';
 import IconBars from '@/components/icons/IconBars.vue';
 import IconGear from '@/components/icons/IconGear.vue';
-import IconUserGroup from '@/components/icons/IconUserGroup.vue';
+
 import IconBarsStaggered from '@/components/icons/IconBarsStaggered.vue';
 import IconArrowsUpDown from '@/components/icons/IconArrowsUpDown.vue';
 import IconArrowRotateLeft from '@/components/icons/IconArrowRotateLeft.vue';
@@ -337,11 +337,6 @@ function updateTouchDragEnd(evt) {
 }
 
 // #endregion
-
-/** @param {HandyCalendarEvent} evt @returns {boolean} 自分以外の参加者がいるか */
-function hasOtherAttendees(evt) {
-  return evt.raw?.attendees?.some((attendee) => !attendee.self) ?? false;
-}
 
 /** @param {TouchEvent} evt @param {Dayjs} date 長押し対象の日付 */
 function startCellLongPress(evt, date) {
@@ -736,7 +731,6 @@ const getDayNumberColor = (day) => {
                     <i v-if="isDotEventBar(slot.event)" class="event-dot" :style="{ backgroundColor: getEventDotColor(slot.event) }"></i>
                     <InlineEmoji :emoji="slot.event.icon" />
                     {{ slot.event.summary }}
-                    <IconUserGroup v-if="hasOtherAttendees(slot.event)" size="0.75rem" />
                   </span>
                 </div>
               </div>
