@@ -74,3 +74,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-12 5d98d14 iOS プラットフォーム追加 + GitHub Actions シミュレータビルドワークフロー. @capacitor/ios + cap add ios (SPM), URL スキーム com.veruxen.orbing.app 登録, アイコン・スプラッシュを Orbing ロゴ化. workflow ファイルは PAT の workflow 権限制約でローカルブランチ ios-workflow-backup に退避, 権限更新後に push 予定
 
 - 2026-12-12 1aa006d 月ビューに向こう 1 週間の天気表示を追加. 設定の "天気" セクションで場所名を指定すると Open-Meteo (API キー不要) で座標解決し日別予報を日付セル右上へ表示. 更新は起動時と日付変更時, 予報と座標は IndexedDB キャッシュ. タスクチップはセル左下へ移動, アイコンは FontAwesome Free v7 SVG. 新規テスト 5 件含め全 260 件パス
+
+- 2026-12-13 feae455 共有カレンダーの非公開イベント表示を改善 + 下部ペイン最小化中の × ボタン非表示. 非公開イベントは共有相手へ summary/subject が伏せられるため "Unknown Event" になっていたのを "非公開" と表示するよう変更, 詳細画面に "このイベントは非公開に設定されています" の説明を追加. SmHomeZone で最小化中はメニューバーの × ボタンを非表示に. 新規テスト 5 件含め全 265 件パス
