@@ -833,9 +833,8 @@ onUnmounted(() => {
               <div class="day-num" :style="{ color: getDayNumberColor(day) }">
                 {{ day.date.date() }}
               </div>
-              <span v-if="weatherForDate(day.date)" class="day-weather" :aria-label="`天気 最高${weatherForDate(day.date).max}度 最低${weatherForDate(day.date).min}度`">
+              <span v-if="weatherForDate(day.date)" class="day-weather" aria-label="天気">
                 <WeatherIcon :icon="weatherForDate(day.date).icon" />
-                <span class="weather-temp">{{ weatherForDate(day.date).max }}°/{{ weatherForDate(day.date).min }}°</span>
               </span>
             </div>
             <div class="events-stack">
@@ -1041,7 +1040,6 @@ $event-bar-radius: 4px;
       .day-weather {
         display: inline-flex;
         align-items: center;
-        gap: 2px;
         color: var(--text-light);
         font-size: var(--text-size-xs);
         line-height: 1.5;
@@ -1049,10 +1047,6 @@ $event-bar-radius: 4px;
         pointer-events: none;
         white-space: nowrap;
         margin-right: 2px;
-
-        .weather-temp {
-          letter-spacing: -0.5px;
-        }
       }
     }
 

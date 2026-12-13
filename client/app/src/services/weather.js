@@ -1,7 +1,7 @@
 /**
  * Open-Meteo による天気予報の取得（API キー不要の無償サービス）。
  * 地名文字列をジオコーディングで座標に解決し、向こう 7 日分の
- * 日別予報（WMO 天気コード・最高/最低気温）を返す。
+ * 日別予報（WMO 天気コード）を返す。
  * Vue/Pinia 非依存の純粋モジュール。
  */
 
@@ -13,8 +13,13 @@ export const WEATHER_FORECAST_DAYS = 7;
 /**
  * @typedef {Object} DailyForecast
  * @property {number} code WMO 天気コード
- * @property {number} max 最高気温（℃・四捨五入）
- * @property {number} min 最低気温（℃・四捨五入）
+ */
+
+/**
+ * @typedef {Object} GeoLocation
+ * @property {number} latitude 緯度
+ * @property {number} longitude 経度
+ * @property {string} label 表示用の地名ラベル
  */
 
 /**
@@ -36,22 +41,31 @@ export function weatherIconName(code) {
 /**
  * 地名文字列を座標へ解決する（日本語名は "東京都港区" のような入力を想定）
  * @param {string} name 地名
- * @returns {Promise<{latitude: number, longitude: number, label: string}|null>} 先頭一致の結果。見つからなければ null
+ * @returns {Promise<GeoLocation|null>} 先頭一致の結果。見つからなければ null
  */
 export async function geocodeLocation(name) {
+  const results = await suggestLocations(name, 1);
+  return results[0] ?? null;
+}
+
+/**
+ * 地名の候補一覧を返す（設定画面のサジェスト表示用）
+ * @param {string} name 地名の一部
+ * @param {number} [count] 最大件数
+ * @returns {Promise<GeoLocation[]>}
+ */
+export async function suggestLocations(name, count = 5) {
   const query = String(name ?? '').trim();
-  if (!query) return null;
-  const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=1&language=ja&format=json`;
+  if (!query) return [];
+  const url = `${GEOCODING_URL}?name=${encodeURIComponent(query)}&count=${count}&language=ja&format=json`;
   const res = await fetch(url);
-  if (!res.ok) return null;
+  if (!res.ok) return [];
   const data = await res.json();
-  const hit = data?.results?.[0];
-  if (!hit) return null;
-  return {
+  return (data?.results ?? []).map((hit) => ({
     latitude: hit.latitude,
     longitude: hit.longitude,
     label: [hit.name, hit.admin1, hit.country].filter(Boolean).join(' '),
-  };
+  }));
 }
 
 /**
@@ -64,7 +78,7 @@ export async function fetchDailyForecast(latitude, longitude) {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+    daily: 'weather_code',
     timezone: 'Asia/Tokyo',
     forecast_days: String(WEATHER_FORECAST_DAYS),
   });
@@ -76,10 +90,8 @@ export async function fetchDailyForecast(latitude, longitude) {
   const days = {};
   (daily?.time ?? []).forEach((date, index) => {
     const code = Number(daily.weather_code?.[index]);
-    const max = daily.temperature_2m_max?.[index];
-    const min = daily.temperature_2m_min?.[index];
-    if (!Number.isFinite(code) || !Number.isFinite(max) || !Number.isFinite(min)) return;
-    days[date] = { code, max: Math.round(max), min: Math.round(min) };
+    if (!Number.isFinite(code)) return;
+    days[date] = { code };
   });
   return days;
 }

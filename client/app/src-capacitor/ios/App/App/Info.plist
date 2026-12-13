@@ -77,5 +77,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>カレンダーに表示する天気の場所を現在地から設定するために使用します</string>
 </dict>
 </plist>

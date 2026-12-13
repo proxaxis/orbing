@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { geocodeLocation, fetchDailyForecast, weatherIconName, WEATHER_FORECAST_DAYS } from '@/services/weather.js';
+import { geocodeLocation, suggestLocations, fetchDailyForecast, weatherIconName, WEATHER_FORECAST_DAYS } from '@/services/weather.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -54,24 +54,53 @@ describe('geocodeLocation', () => {
   });
 });
 
+describe('suggestLocations', () => {
+  it('地名の候補一覧をラベル付きで返す', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        results: [
+          { name: '港区', admin1: '東京都', country: '日本', latitude: 35.65, longitude: 139.73 },
+          { name: '港区', admin1: '愛知県', country: '日本', latitude: 35.11, longitude: 136.88 },
+        ],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const list = await suggestLocations('港区');
+    expect(list).toEqual([
+      { latitude: 35.65, longitude: 139.73, label: '港区 東京都 日本' },
+      { latitude: 35.11, longitude: 136.88, label: '港区 愛知県 日本' },
+    ]);
+    expect(fetchMock.mock.calls[0][0]).toContain('count=5');
+  });
+
+  it('空文字・HTTP エラーでは空配列を返す', async () => {
+    expect(await suggestLocations('  ')).toEqual([]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 500 })),
+    );
+    expect(await suggestLocations('港区')).toEqual([]);
+  });
+});
+
 describe('fetchDailyForecast', () => {
-  it('日別予報を日付キーのマップに変換し、気温を丸める', async () => {
+  it('日別予報を日付キーのマップに変換する', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({
         daily: {
           time: ['2026-12-12', '2026-12-13'],
           weather_code: [0, 61],
-          temperature_2m_max: [12.6, 9.4],
-          temperature_2m_min: [4.2, 1.8],
         },
       }),
     }));
     vi.stubGlobal('fetch', fetchMock);
 
     const days = await fetchDailyForecast(35.65, 139.73);
-    expect(days['2026-12-12']).toEqual({ code: 0, max: 13, min: 4 });
-    expect(days['2026-12-13']).toEqual({ code: 61, max: 9, min: 2 });
+    expect(days['2026-12-12']).toEqual({ code: 0 });
+    expect(days['2026-12-13']).toEqual({ code: 61 });
     const url = fetchMock.mock.calls[0][0];
     expect(url).toContain(`forecast_days=${WEATHER_FORECAST_DAYS}`);
     expect(url).toContain('weather_code');

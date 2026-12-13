@@ -389,6 +389,9 @@ export const useUserStore = defineStore('user', () => {
   /** @type {Ref<string>} @description 天気表示に使う場所の名前（"東京都港区" など。空なら天気を表示しない） */
   const weatherLocation = ref('');
 
+  /** @type {Ref<{latitude: number, longitude: number}|null>} @description 天気の場所の座標（サジェスト選択や現在地取得で設定。null なら地名からジオコーディング） */
+  const weatherCoords = ref(null);
+
   /** @type {Ref<string[]>} @description 終日タスクをまとめて通知する時刻（'HH:mm'、複数指定可・空なら通知しない） */
   const taskNotificationTimes = ref([...DEFAULT_TASK_NOTIFICATION_TIMES]);
 
@@ -482,6 +485,7 @@ export const useUserStore = defineStore('user', () => {
       useDriveSync: useDriveSync.value,
       useTeamsCalendar: useTeamsCalendar.value,
       weatherLocation: weatherLocation.value,
+      weatherCoords: weatherCoords.value,
       taskNotificationTimes: taskNotificationTimes.value,
       uiFontFamily: uiFontFamily.value,
       calendarFontFamily: calendarFontFamily.value,
@@ -541,6 +545,11 @@ export const useUserStore = defineStore('user', () => {
     if (typeof saved.useDriveSync === 'boolean') useDriveSync.value = saved.useDriveSync;
     if (typeof saved.useTeamsCalendar === 'boolean') useTeamsCalendar.value = saved.useTeamsCalendar;
     if (typeof saved.weatherLocation === 'string') weatherLocation.value = saved.weatherLocation;
+    if (saved.weatherCoords && Number.isFinite(saved.weatherCoords.latitude) && Number.isFinite(saved.weatherCoords.longitude)) {
+      weatherCoords.value = { latitude: saved.weatherCoords.latitude, longitude: saved.weatherCoords.longitude };
+    } else {
+      weatherCoords.value = null;
+    }
     if (Array.isArray(saved.taskNotificationTimes)) taskNotificationTimes.value = normalizeTaskNotificationTimes(saved.taskNotificationTimes);
     if (typeof saved.uiFontFamily === 'string' && Object.hasOwn(USER_FONT_FAMILIES, saved.uiFontFamily)) {
       uiFontFamily.value = saved.uiFontFamily;
@@ -709,9 +718,13 @@ export const useUserStore = defineStore('user', () => {
     saveSettings();
   }
 
-  /** @param {string} location 天気表示に使う場所の名前。空文字で天気表示を止める */
-  function setWeatherLocation(location) {
+  /**
+   * @param {string} location 天気表示に使う場所の名前。空文字で天気表示を止める
+   * @param {{latitude: number, longitude: number}|null} [coords] 明示した座標（サジェスト選択や現在地）。省略・null なら地名をジオコーディングする
+   */
+  function setWeatherLocation(location, coords = null) {
     weatherLocation.value = String(location ?? '').trim();
+    weatherCoords.value = coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude) ? { latitude: coords.latitude, longitude: coords.longitude } : null;
     saveSettings();
   }
 
@@ -946,6 +959,7 @@ export const useUserStore = defineStore('user', () => {
     useDriveSync,
     useTeamsCalendar,
     weatherLocation,
+    weatherCoords,
     uiFontFamily,
     calendarFontFamily,
     uiTextSize,
