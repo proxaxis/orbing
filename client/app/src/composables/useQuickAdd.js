@@ -965,9 +965,9 @@ export function takeQuickAddDraft() {
 
 /**
  * LLM が出力した繰り返しテキストをフォームの recurrence 項目へ変換する。
- * 表現できないルール（第N曜など序数を含むもの）は null を返し、呼び出し側で詳細へ退避する。
+ * 表現できないルールは null を返し、呼び出し側で詳細へ退避する。
  * @param {string} repeat 繰り返しルールのテキスト
- * @returns {{frequency: string, interval: number, weekdays: string[], monthDay: number|string}|null} recurrence へ流し込める値
+ * @returns {{frequency: string, interval: number, weekdays: string[], weekdayOrdinal?: number|string, monthDay: number|string}|null} recurrence へ流し込める値
  */
 export function repeatToRecurrence(repeat) {
   const text = String(repeat ?? '');
@@ -1011,6 +1011,27 @@ export function repeatToRecurrence(repeat) {
       interval: 1,
       weekdays: [weekdayCode[weekly[1]]],
       monthDay: '',
+    };
+  // "毎月第2火曜" / "第2火曜" / "毎月最終金曜" は序数付き BYDAY
+  const ordinalMatch = text.match(/(?:毎月)?第([1-5１-５一二三四五])([日月火水木金土])曜/) ?? text.match(/(?:毎月)?最終([日月火水木金土])曜/);
+  if (ordinalMatch) {
+    const DIGITS = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, '１': 1, '２': 2, '３': 3, '４': 4, '５': 5 };
+    const ordinal = ordinalMatch[2] ? (DIGITS[ordinalMatch[1]] ?? Number(ordinalMatch[1])) : -1;
+    return {
+      frequency: 'MONTHLY',
+      interval: 1,
+      weekdays: [weekdayCode[ordinalMatch[2] ?? ordinalMatch[1]]],
+      weekdayOrdinal: ordinal,
+      monthDay: '',
+    };
+  }
+  // "毎月末日" / "毎月最終日" は BYMONTHDAY=-1
+  if (/毎月\s*(?:末日|最終日)/.test(text))
+    return {
+      frequency: 'MONTHLY',
+      interval: 1,
+      weekdays: [],
+      monthDay: -1,
     };
   const monthly = text.match(/毎月\s*([0-9]{1,2})日/);
   if (monthly)

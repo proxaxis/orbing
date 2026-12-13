@@ -205,7 +205,21 @@ describe('repeatToRecurrence', () => {
     });
   });
 
+  it('第N曜・最終曜は序数付きの月次ルールに変換する', () => {
+    expect(repeatToRecurrence('第2火曜')).toMatchObject({ frequency: 'MONTHLY', weekdays: ['TU'], weekdayOrdinal: 2 });
+    expect(repeatToRecurrence('毎月第1日曜')).toMatchObject({ frequency: 'MONTHLY', weekdays: ['SU'], weekdayOrdinal: 1 });
+    expect(repeatToRecurrence('第三水曜')).toMatchObject({ frequency: 'MONTHLY', weekdays: ['WE'], weekdayOrdinal: 3 });
+    expect(repeatToRecurrence('毎月最終金曜')).toMatchObject({ frequency: 'MONTHLY', weekdays: ['FR'], weekdayOrdinal: -1 });
+    expect(repeatToRecurrence('最終日曜')).toMatchObject({ frequency: 'MONTHLY', weekdays: ['SU'], weekdayOrdinal: -1 });
+  });
+
+  it('毎月末日は BYMONTHDAY=-1 に変換する', () => {
+    expect(repeatToRecurrence('毎月末日')).toMatchObject({ frequency: 'MONTHLY', monthDay: -1 });
+    expect(repeatToRecurrence('毎月最終日')).toMatchObject({ frequency: 'MONTHLY', monthDay: -1 });
+  });
+
   it('表現できないルールは null', () => {
-    expect(repeatToRecurrence('第2火曜')).toBeNull();
+    expect(repeatToRecurrence('第6火曜')).toBeNull();
+    expect(repeatToRecurrence('祝日の前日')).toBeNull();
   });
 });

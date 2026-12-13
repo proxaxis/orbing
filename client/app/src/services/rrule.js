@@ -68,7 +68,7 @@ function monthDayValue(token) {
 
 /**
  * Build the Google Calendar recurrence array from UI values.
- * @param {{frequency: string, interval?: number|string, weekdays?: string[], monthDay?: number|string, month?: number|string, count?: number|string, until?: string, exclusions?: string[], holidayAdjustment?: string, isAllDay?: boolean, timeZone?: string, startDateTime?: unknown}} settings
+ * @param {{frequency: string, interval?: number|string, weekdays?: string[], weekdayOrdinal?: number|string, monthDay?: number|string, month?: number|string, count?: number|string, until?: string, exclusions?: string[], holidayAdjustment?: string, isAllDay?: boolean, timeZone?: string, startDateTime?: unknown}} settings
  * @returns {{recurrence?: string[], shared: Record<string, string>}}
  */
 export function buildRecurrence(settings) {
@@ -83,7 +83,9 @@ export function buildRecurrence(settings) {
   if (interval > 1) parts.push(`INTERVAL=${interval}`);
   /** @type {string[]} 有効な曜日だけに絞った一覧 */
   const weekdays = (settings.weekdays ?? []).filter((day) => WEEKDAYS.some((item) => item.value === day));
-  if (weekdays.length) parts.push(`BYDAY=${weekdays.join(',')}`);
+  // BYDAY の序数（1SU=第1日曜、-1SU=最終日曜）は MONTHLY / YEARLY でのみ有効（RFC 5545 上 WEEKLY/DAILY では使えない）
+  const weekdayOrdinal = settings.frequency === 'MONTHLY' || settings.frequency === 'YEARLY' ? Math.trunc(Number(settings.weekdayOrdinal) || 0) : 0;
+  if (weekdays.length) parts.push(`BYDAY=${weekdays.map((day) => (weekdayOrdinal ? `${weekdayOrdinal}${day}` : day)).join(',')}`);
   const monthDay = monthDayToken(settings.monthDay);
   if (settings.frequency === 'MONTHLY' && monthDay) parts.push(`BYMONTHDAY=${monthDay}`);
   if (settings.frequency === 'YEARLY' && settings.month) parts.push(`BYMONTH=${Math.min(12, Math.max(1, Number(settings.month)))}`);
@@ -123,10 +125,28 @@ export function parseRecurrence(recurrence = [], shared = {}) {
     .map((value) => value.replace(/\D/g, '').slice(0, 8))
     .filter((value) => value.length === 8);
   const until = values.UNTIL?.slice(0, 8) ?? '';
+  // BYDAY は "MO" の素トークンと "1SU" のような序数付き（第N曜）がある。
+  // 全トークンが同一の序数（または序数なし）ならフォームで表現できるため分解し、
+  // 序数が混在する組み合わせは表現できないため空欄にする（保存時は元の配列が再送されて保持される）
+  const bydayTokens = (values.BYDAY ?? '').split(',').filter(Boolean);
+  /** @type {string[]} */
+  let weekdays = [];
+  /** @type {number|string} */
+  let weekdayOrdinal = '';
+  if (bydayTokens.length) {
+    const matches = bydayTokens.map((token) => /^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/.exec(token));
+    const ordinals = new Set(matches.map((match) => (match?.[1] ? Number(match[1]) : 0)));
+    if (matches.every(Boolean) && ordinals.size === 1) {
+      const [ordinal] = ordinals;
+      weekdays = matches.map((match) => match[2]);
+      weekdayOrdinal = ordinal || '';
+    }
+  }
   return {
     frequency: FREQUENCIES.has(values.FREQ) ? values.FREQ : '',
     interval: Number(values.INTERVAL) || 1,
-    weekdays: values.BYDAY?.split(',').filter((day) => WEEKDAYS.some((item) => item.value === day)) ?? [],
+    weekdays,
+    weekdayOrdinal,
     monthDay: monthDayValue(values.BYMONTHDAY),
     month: Number(values.BYMONTH) || '',
     count: Number(values.COUNT) || '',
@@ -158,6 +178,7 @@ export function sameRecurrenceSettings(a, b) {
     text(a.frequency) === text(b.frequency) &&
     (Number(a.interval) || 1) === (Number(b.interval) || 1) &&
     sortedWeekdays(a.weekdays) === sortedWeekdays(b.weekdays) &&
+    text(a.weekdayOrdinal) === text(b.weekdayOrdinal) &&
     text(a.monthDay).replace(/\s/g, '') === text(b.monthDay).replace(/\s/g, '') &&
     text(a.month) === text(b.month) &&
     text(a.count) === text(b.count) &&

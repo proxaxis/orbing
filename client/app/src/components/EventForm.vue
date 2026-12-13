@@ -113,6 +113,7 @@ const recurrence = reactive({
   frequency: '',
   interval: 1,
   weekdays: [],
+  weekdayOrdinal: '',
   monthDay: '',
   month: '',
   count: '',
@@ -770,7 +771,7 @@ onMounted(async () => {
         taskStatus: TASK_STATUS_NOT_STARTED,
         taskDeferred: true,
       });
-      Object.assign(recurrence, { frequency: '', interval: 1, weekdays: [], monthDay: '', month: '', count: '', until: '', exclusions: '', holidayAdjustment: '' });
+      Object.assign(recurrence, { frequency: '', interval: 1, weekdays: [], weekdayOrdinal: '', monthDay: '', month: '', count: '', until: '', exclusions: '', holidayAdjustment: '' });
       eventColorId.value = '';
       eventTagsInput.value = '';
       if (draft?.repeat) {

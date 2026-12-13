@@ -45,6 +45,14 @@ describe('buildRecurrence', () => {
     expect(buildRecurrence({ frequency: 'MONTHLY', monthDay: '-31,-15' }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=-31,-15');
   });
 
+  it('BYDAY の序数（第N曜・最終曜）を出力する', () => {
+    expect(buildRecurrence({ frequency: 'MONTHLY', weekdays: ['SU'], weekdayOrdinal: 1 }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYDAY=1SU');
+    expect(buildRecurrence({ frequency: 'MONTHLY', weekdays: ['FR'], weekdayOrdinal: -1 }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYDAY=-1FR');
+    expect(buildRecurrence({ frequency: 'MONTHLY', weekdays: ['SU', 'MO'], weekdayOrdinal: 2 }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYDAY=2SU,2MO');
+    // WEEKLY / DAILY では序数は RFC 上使えないため付けない
+    expect(buildRecurrence({ frequency: 'WEEKLY', weekdays: ['SU'], weekdayOrdinal: 1 }).recurrence[0]).toBe('RRULE:FREQ=WEEKLY;BYDAY=SU');
+  });
+
   it('終日の除外日を EXDATE として出力する', () => {
     const { recurrence } = buildRecurrence({ frequency: 'DAILY', isAllDay: true, exclusions: ['2026-10-10', '2026-10-05'] });
     expect(recurrence[1]).toBe('EXDATE;VALUE=DATE:20261005,20261010');
@@ -100,6 +108,24 @@ describe('parseRecurrence', () => {
     expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15']).monthDay).toBe('1,15');
   });
 
+  it('BYDAY の序数（第N曜）を曜日と序数へ分解する', () => {
+    expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYDAY=1SU'])).toMatchObject({ weekdays: ['SU'], weekdayOrdinal: 1 });
+    expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYDAY=-1MO'])).toMatchObject({ weekdays: ['MO'], weekdayOrdinal: -1 });
+    // 同一序数の複数曜日も表現できる
+    expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYDAY=2TU,2TH'])).toMatchObject({ weekdays: ['TU', 'TH'], weekdayOrdinal: 2 });
+    // 序数なしは従来どおり
+    expect(parseRecurrence(['RRULE:FREQ=WEEKLY;BYDAY=MO,WE'])).toMatchObject({ weekdays: ['MO', 'WE'], weekdayOrdinal: '' });
+  });
+
+  it('序数が混在する BYDAY はフォームで表現できないため空欄にする（元の配列は再送で保持される）', () => {
+    const parsed = parseRecurrence(['RRULE:FREQ=MONTHLY;BYDAY=SU,1MO']);
+    expect(parsed.weekdays).toEqual([]);
+    expect(parsed.weekdayOrdinal).toBe('');
+    const parsed2 = parseRecurrence(['RRULE:FREQ=MONTHLY;BYDAY=1SU,-1MO']);
+    expect(parsed2.weekdays).toEqual([]);
+    expect(parsed2.weekdayOrdinal).toBe('');
+  });
+
   it('UNTIL を YYYY-MM-DD に戻す', () => {
     const parsed = parseRecurrence(['RRULE:FREQ=DAILY;UNTIL=20261231T235959Z']);
     expect(parsed.until).toBe('2026-12-31');
@@ -120,7 +146,8 @@ describe('sameRecurrenceSettings', () => {
     const form = {
       frequency: 'MONTHLY',
       interval: 2,
-      weekdays: [], // BYDAY=1SU の序数は UI で表現できず parsed.weekdays には入らない
+      weekdays: ['SU'],
+      weekdayOrdinal: 1,
       monthDay: -1,
       month: '',
       count: 12,
@@ -129,6 +156,8 @@ describe('sameRecurrenceSettings', () => {
       holidayAdjustment: '',
     };
     expect(sameRecurrenceSettings(form, parsed)).toBe(true);
+    // 序数だけ変えると false
+    expect(sameRecurrenceSettings({ ...form, weekdayOrdinal: 2 }, parsed)).toBe(false);
   });
 
   it('除外日が区切り文字違い・順序違いでも同一なら true', () => {

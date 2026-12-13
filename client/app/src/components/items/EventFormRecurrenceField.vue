@@ -7,7 +7,7 @@
 import { WEEKDAYS } from '@/services/rrule.js';
 
 defineProps({
-  /** @type {import('vue').PropType<{frequency: string, interval: number, weekdays: string[], monthDay: string|number, month: string|number, count: string|number, until: string, exclusions: string, holidayAdjustment: string}>} 繰り返し設定の入力値 */
+  /** @type {import('vue').PropType<{frequency: string, interval: number, weekdays: string[], weekdayOrdinal: string|number, monthDay: string|number, month: string|number, count: string|number, until: string, exclusions: string, holidayAdjustment: string}>} 繰り返し設定の入力値 */
   recurrence: { type: Object, required: true },
 });
 </script>
@@ -37,6 +37,21 @@ defineProps({
             <label v-for="weekday in WEEKDAYS" :key="weekday.value"><input v-model="recurrence.weekdays" type="checkbox" :value="weekday.value" />{{ weekday.label }}</label>
           </div>
         </div>
+        <label v-if="recurrence.frequency === 'MONTHLY'"
+          ><span>曜日の位置</span>
+          <div class="inline-field">
+            <select v-model="recurrence.weekdayOrdinal">
+              <option value="">毎週</option>
+              <option :value="1">第1</option>
+              <option :value="2">第2</option>
+              <option :value="3">第3</option>
+              <option :value="4">第4</option>
+              <option :value="5">第5</option>
+              <option :value="-1">最終</option>
+            </select>
+            の曜日
+          </div>
+        </label>
         <label v-if="recurrence.frequency === 'MONTHLY'"
           ><span>開始日</span>
           <div class="inline-field"><input v-model.number="recurrence.monthDay" type="number" min="1" max="31" placeholder="D" /> 日</div>

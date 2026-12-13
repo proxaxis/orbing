@@ -34,6 +34,8 @@ declare global {
       frequency: string;
       interval: number;
       weekdays: string[];
+      /** BYDAY の序数（第N曜指定。1-5・-1=最終・'' は序数なし） */
+      weekdayOrdinal: string | number;
       monthDay: string;
       month: string;
       count: string;
