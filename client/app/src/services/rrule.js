@@ -35,15 +35,48 @@ function uniqueSortedDates(values = []) {
 }
 
 /**
+ * BYMONTHDAY 値を RRULE トークンへ正規化する。
+ * 1〜31・月末から数えた負値 (-31〜-1)・カンマ区切りの複数指定はそのまま通し、
+ * 単一の範囲外数値は範囲へ丸める（フォームの number 入力から来る値向け）
+ * @param {number|string|null|undefined} value 入力値
+ * @returns {string} BYMONTHDAY= に続けるトークン（無効なら空文字）
+ */
+function monthDayToken(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const parts = raw.split(',').map((part) => part.trim());
+  if (parts.every((part) => Number.isInteger(Number(part)) && Math.abs(Number(part)) >= 1 && Math.abs(Number(part)) <= 31)) {
+    return parts.map((part) => String(Number(part))).join(',');
+  }
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n === 0) return '';
+  return String(Math.max(-31, Math.min(31, n)));
+}
+
+/**
+ * BYMONTHDAY トークンをフォーム値へ戻す。単一値は数値、複数指定は文字列で保持する
+ * @param {string|undefined} token BYMONTHDAY の値
+ * @returns {number|string}
+ */
+function monthDayValue(token) {
+  const raw = String(token ?? '').trim();
+  if (!raw) return '';
+  if (raw.includes(',')) return raw;
+  const n = Number(raw);
+  return Number.isInteger(n) && n !== 0 ? n : '';
+}
+
+/**
  * Build the Google Calendar recurrence array from UI values.
  * @param {{frequency: string, interval?: number|string, weekdays?: string[], monthDay?: number|string, month?: number|string, count?: number|string, until?: string, exclusions?: string[], holidayAdjustment?: string, isAllDay?: boolean, timeZone?: string, startDateTime?: unknown}} settings
  * @returns {{recurrence?: string[], shared: Record<string, string>}}
  */
 export function buildRecurrence(settings) {
   const shared = {};
-  if (settings.holidayAdjustment) shared[HOLIDAY_ADJUSTMENT_PROPERTY] = settings.holidayAdjustment;
 
   if (!FREQUENCIES.has(settings.frequency)) return { shared };
+  // 休日調整は繰り返しとセットの機能のため、繰り返し解除時はプロパティを出力しない
+  if (settings.holidayAdjustment) shared[HOLIDAY_ADJUSTMENT_PROPERTY] = settings.holidayAdjustment;
 
   const parts = [`FREQ=${settings.frequency}`];
   const interval = Math.max(1, Number(settings.interval) || 1);
@@ -51,7 +84,8 @@ export function buildRecurrence(settings) {
   /** @type {string[]} 有効な曜日だけに絞った一覧 */
   const weekdays = (settings.weekdays ?? []).filter((day) => WEEKDAYS.some((item) => item.value === day));
   if (weekdays.length) parts.push(`BYDAY=${weekdays.join(',')}`);
-  if (settings.frequency === 'MONTHLY' && settings.monthDay) parts.push(`BYMONTHDAY=${Math.min(31, Math.max(1, Number(settings.monthDay)))}`);
+  const monthDay = monthDayToken(settings.monthDay);
+  if (settings.frequency === 'MONTHLY' && monthDay) parts.push(`BYMONTHDAY=${monthDay}`);
   if (settings.frequency === 'YEARLY' && settings.month) parts.push(`BYMONTH=${Math.min(12, Math.max(1, Number(settings.month)))}`);
 
   const count = Math.max(0, Math.floor(Number(settings.count) || 0));
@@ -93,7 +127,7 @@ export function parseRecurrence(recurrence = [], shared = {}) {
     frequency: FREQUENCIES.has(values.FREQ) ? values.FREQ : '',
     interval: Number(values.INTERVAL) || 1,
     weekdays: values.BYDAY?.split(',').filter((day) => WEEKDAYS.some((item) => item.value === day)) ?? [],
-    monthDay: Number(values.BYMONTHDAY) || '',
+    monthDay: monthDayValue(values.BYMONTHDAY),
     month: Number(values.BYMONTH) || '',
     count: Number(values.COUNT) || '',
     until: until ? `${until.slice(0, 4)}-${until.slice(4, 6)}-${until.slice(6, 8)}` : '',
@@ -102,20 +136,35 @@ export function parseRecurrence(recurrence = [], shared = {}) {
   };
 }
 
-/** Move an occurrence to the next weekday when it falls on a configured holiday. */
-export function moveToNextWeekday(date, holidays = []) {
-  const holidaySet = new Set(uniqueSortedDates(holidays));
-  let result = dayjs(date);
-  while (result.day() === 0 || result.day() === 6 || holidaySet.has(result.format('YYYYMMDD'))) result = result.add(1, 'day');
-  return result;
-}
-
-/** Move an occurrence to the previous weekday when it falls on a configured holiday. */
-export function moveToPreviousWeekday(date, holidays = []) {
-  const holidaySet = new Set(uniqueSortedDates(holidays));
-  let result = dayjs(date);
-  while (result.day() === 0 || result.day() === 6 || holidaySet.has(result.format('YYYYMMDD'))) result = result.subtract(1, 'day');
-  return result;
+/**
+ * フォームの繰り返し設定と parseRecurrence 済みの設定が同一か判定する。
+ * 未変更なら元の recurrence 配列をそのまま再送し、UI で表現できない
+ * RRULE パーツ（BYDAY の序数・WKST・RDATE など）の喪失を防ぐために使う
+ * @param {any} a フォーム側の設定（exclusions は文字列または配列）
+ * @param {any} b parseRecurrence・テンプレート保存値などの比較対象
+ * @returns {boolean} 同一なら true
+ */
+export function sameRecurrenceSettings(a, b) {
+  if (!a || !b) return false;
+  const text = (/** @type {any} */ value) => String(value ?? '').trim();
+  const exclusionTokens = (/** @type {any} */ value) =>
+    (Array.isArray(value) ? value : text(value).split(/[,\s]+/))
+      .map((/** @type {any} */ entry) => String(entry).replace(/\D/g, '').slice(0, 8))
+      .filter((/** @type {string} */ entry) => entry.length === 8)
+      .sort()
+      .join(',');
+  const sortedWeekdays = (/** @type {any} */ value) => [...(Array.isArray(value) ? value : [])].sort().join(',');
+  return (
+    text(a.frequency) === text(b.frequency) &&
+    (Number(a.interval) || 1) === (Number(b.interval) || 1) &&
+    sortedWeekdays(a.weekdays) === sortedWeekdays(b.weekdays) &&
+    text(a.monthDay).replace(/\s/g, '') === text(b.monthDay).replace(/\s/g, '') &&
+    text(a.month) === text(b.month) &&
+    text(a.count) === text(b.count) &&
+    text(a.until) === text(b.until) &&
+    text(a.holidayAdjustment) === text(b.holidayAdjustment) &&
+    exclusionTokens(a.exclusions) === exclusionTokens(b.exclusions)
+  );
 }
 
 /**

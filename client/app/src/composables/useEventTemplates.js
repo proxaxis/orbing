@@ -93,6 +93,7 @@ export function useEventTemplates() {
  * @param {{value: number, unit: 'minute'|'hour'|'day'}[]} params.snapshot.reminders 通知設定
  * @param {{method: string, minutes: number}[]} params.snapshot.preservedReminderOverrides popup 以外のリマインダー
  * @param {Object} params.snapshot.recurrence 繰り返し設定
+ * @param {string[]} [params.snapshot.rawRecurrence] 元イベントの recurrence 配列（フォームで未変更の場合のみ）
  * @param {boolean} params.snapshot.createPhotoAlbum 写真アルバム作成フラグ
  * @param {string[]} [params.snapshot.tags] イベントタグ
  * @returns {OrbitEventTemplate}
@@ -120,6 +121,8 @@ export function createEventTemplate({ name, description, snapshot }) {
       reminders: (snapshot.reminders ?? []).map((reminder) => ({ ...reminder })),
       preservedReminderOverrides: (snapshot.preservedReminderOverrides ?? []).map((override) => ({ ...override })),
       recurrence: { ...(snapshot.recurrence ?? {}) },
+      // UI で表現できない RRULE パーツを失わないため、未変更なら元の配列も併せて保持する
+      rawRecurrence: Array.isArray(snapshot.rawRecurrence) && snapshot.rawRecurrence.length ? [...snapshot.rawRecurrence] : null,
       createPhotoAlbum: Boolean(snapshot.createPhotoAlbum),
       eventColorId: snapshot.eventColorId ?? '',
       tags: Array.isArray(snapshot.tags) ? snapshot.tags.filter((tag) => typeof tag === 'string' && tag.trim()) : [],

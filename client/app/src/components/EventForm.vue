@@ -13,7 +13,7 @@ import TimezoneSelecter from '@/components/TimezoneSelecter.vue';
 import CalendarRibbon from '@/components/CalendarRibbon.vue';
 import EmojiSelecter from '@/components/EmojiSelecter.vue';
 import IconAnglesDown from '@/components/icons/IconAnglesDown.vue';
-import { buildRecurrence, parseRecurrence, HOLIDAY_ADJUSTMENT_PROPERTY } from '@/services/rrule.js';
+import { buildRecurrence, parseRecurrence, sameRecurrenceSettings, HOLIDAY_ADJUSTMENT_PROPERTY } from '@/services/rrule.js';
 import { focusNextOnEnter } from '@/services/form-focus.js';
 import { ensureNotificationPermission, rescheduleNotifications } from '@/composables/useNotifications.js';
 import { takeQuickAddDraft, repeatToRecurrence } from '@/composables/useQuickAdd.js';
@@ -103,6 +103,10 @@ const photoAlbumAvailable = computed(() => photos.canUsePhotoSharing());
 const existingPhotoAlbum = computed(() => (props.clone ? null : photos.bindingOf(originalEvent.value)));
 /** 通知設定の初期値スナップショット（変更検知用） */
 let initialReminderKey = '[]';
+/** 繰り返し設定の初期値（未変更なら元の RRULE をそのまま再送するための比較用） */
+let initialRecurrence = null;
+/** 未変更時にそのまま再送する元の recurrence 配列（UI で表現できないパーツを失わないため） */
+let verbatimRecurrence = null;
 /** popup 以外（email など）の既存リマインダー（編集 UI 対象外のため送信時にそのまま保持する） */
 let preservedReminderOverrides = [];
 const recurrence = reactive({
@@ -548,8 +552,10 @@ function submitForm() {
     // 元のイベントに参加者がいた場合は空配列でも送信する（PATCH では省略すると参加者が残ったままになる）
     ...(attendees.value.length || (!props.clone && originalEvent.value?.raw?.attendees?.length) ? { attendees: attendees.value } : {}),
     ...(Object.keys(extendedProperties).length ? { extendedProperties } : {}),
+    // 繰り返し設定を変更していなければ元の配列をそのまま再送し、UI で表現できない
+    // RRULE パーツ（BYDAY の序数・WKST・RDATE など）の喪失を防ぐ。
     // 繰り返しを解除した場合は空配列で送る（PATCH では省略すると元の繰り返しが残る）
-    ...(recurrenceData.recurrence ? { recurrence: recurrenceData.recurrence } : !props.clone && !props.template && originalEvent.value?.raw?.recurrence ? { recurrence: [] } : {}),
+    ...(verbatimRecurrence && sameRecurrenceSettings(recurrence, initialRecurrence) ? { recurrence: verbatimRecurrence } : recurrenceData.recurrence ? { recurrence: recurrenceData.recurrence } : !props.clone && !props.template && originalEvent.value?.raw?.recurrence ? { recurrence: [] } : {}),
     start: formData.isAllDay ? { date: formData.startDateTime.format('YYYY-MM-DD') } : { dateTime: formData.startDateTime.toISOString(), timeZone: formData.timeZone },
     // 終日イベントの end.date は排他のため、フォームで扱う「終了日（含む）」の翌日を送る
     end: formData.isAllDay ? { date: formData.endDateTime.add(1, 'day').format('YYYY-MM-DD') } : { dateTime: formData.endDateTime.toISOString(), timeZone: formData.timeZone },
@@ -631,7 +637,12 @@ function applyTemplate(template) {
     timeZone: event.timeZone || userStore.timeZone,
     visibility: event.visibility ?? 'default',
   });
-  if (event.recurrence) Object.assign(recurrence, event.recurrence);
+  if (event.recurrence) {
+    Object.assign(recurrence, event.recurrence);
+    // テンプレートに元の RRULE が保存されていれば、未変更時にそのまま再送できるよう保持する
+    initialRecurrence = { ...event.recurrence };
+    verbatimRecurrence = Array.isArray(event.rawRecurrence) && event.rawRecurrence.length ? [...event.rawRecurrence] : null;
+  }
   attendees.value = (event.attendees ?? []).filter((attendee) => typeof attendee.email === 'string').map((attendee) => ({ email: attendee.email, ...(attendee.displayName ? { displayName: attendee.displayName } : {}), responseStatus: 'needsAction' }));
   reminders.value = (event.reminders ?? []).map((reminder) => ({ ...reminder }));
   preservedReminderOverrides = (event.preservedReminderOverrides ?? []).map((override) => ({ ...override }));
@@ -666,6 +677,8 @@ async function saveAsTemplate({ name, description }) {
         reminders: reminders.value,
         preservedReminderOverrides,
         recurrence: { ...recurrence },
+        // 繰り返し設定が元イベントから未変更なら RRULE 丸ごと保存し、テンプレート経由でも情報を失わない
+        rawRecurrence: verbatimRecurrence && sameRecurrenceSettings(recurrence, initialRecurrence) ? [...verbatimRecurrence] : null,
         createPhotoAlbum: createPhotoAlbum.value,
         eventColorId: eventColorId.value,
         tags: normalizeTags(eventTagsInput.value),
@@ -802,6 +815,9 @@ onMounted(async () => {
       });
       const parsedRecurrence = parseRecurrence(originalEvent.value?.raw?.recurrence, originalEvent.value?.raw?.extendedProperties?.shared);
       Object.assign(recurrence, { ...parsedRecurrence, exclusions: parsedRecurrence.exclusions.join(', ') });
+      // 保存時に元の RRULE をそのまま再送できるよう初期値を保持する
+      initialRecurrence = parsedRecurrence;
+      verbatimRecurrence = Array.isArray(originalEvent.value?.raw?.recurrence) && originalEvent.value.raw.recurrence.length ? [...originalEvent.value.raw.recurrence] : null;
 
       Object.assign(dateFields, {
         startDate: formData.startDateTime.format('YYYYMMDD'),

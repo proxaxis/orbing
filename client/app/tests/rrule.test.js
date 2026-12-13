@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecurrence, parseRecurrence, moveToNextWeekday, moveToPreviousWeekday, HOLIDAY_ADJUSTMENT_PROPERTY } from '@/services/rrule.js';
+import { buildRecurrence, parseRecurrence, sameRecurrenceSettings, HOLIDAY_ADJUSTMENT_PROPERTY } from '@/services/rrule.js';
 
 describe('buildRecurrence', () => {
   it('基本の RRULE を生成する', () => {
@@ -39,6 +39,12 @@ describe('buildRecurrence', () => {
     expect(buildRecurrence({ frequency: 'YEARLY', month: 99 }).recurrence[0]).toBe('RRULE:FREQ=YEARLY;BYMONTH=12');
   });
 
+  it('BYMONTHDAY の負値（月末からの指定）と複数指定を保持する', () => {
+    expect(buildRecurrence({ frequency: 'MONTHLY', monthDay: -1 }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=-1');
+    expect(buildRecurrence({ frequency: 'MONTHLY', monthDay: '1,15' }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15');
+    expect(buildRecurrence({ frequency: 'MONTHLY', monthDay: '-31,-15' }).recurrence[0]).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=-31,-15');
+  });
+
   it('終日の除外日を EXDATE として出力する', () => {
     const { recurrence } = buildRecurrence({ frequency: 'DAILY', isAllDay: true, exclusions: ['2026-10-10', '2026-10-05'] });
     expect(recurrence[1]).toBe('EXDATE;VALUE=DATE:20261005,20261010');
@@ -58,6 +64,12 @@ describe('buildRecurrence', () => {
   it('holidayAdjustment は shared プロパティへ入る', () => {
     const { shared } = buildRecurrence({ frequency: 'WEEKLY', holidayAdjustment: 'NEXT_WEEKDAY' });
     expect(shared[HOLIDAY_ADJUSTMENT_PROPERTY]).toBe('NEXT_WEEKDAY');
+  });
+
+  it('繰り返しが無い場合は holidayAdjustment を出力しない', () => {
+    const { recurrence, shared } = buildRecurrence({ frequency: '', holidayAdjustment: 'NEXT_WEEKDAY' });
+    expect(recurrence).toBeUndefined();
+    expect(shared).toEqual({});
   });
 });
 
@@ -83,6 +95,11 @@ describe('parseRecurrence', () => {
     });
   });
 
+  it('BYMONTHDAY の負値と複数指定を保持する', () => {
+    expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYMONTHDAY=-1']).monthDay).toBe(-1);
+    expect(parseRecurrence(['RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15']).monthDay).toBe('1,15');
+  });
+
   it('UNTIL を YYYY-MM-DD に戻す', () => {
     const parsed = parseRecurrence(['RRULE:FREQ=DAILY;UNTIL=20261231T235959Z']);
     expect(parsed.until).toBe('2026-12-31');
@@ -96,18 +113,40 @@ describe('parseRecurrence', () => {
   });
 });
 
-describe('休日調整', () => {
-  // 2026-10-03 は土曜日
-  it('moveToNextWeekday は週末を月曜へ送る', () => {
-    expect(moveToNextWeekday('2026-10-03').format('YYYY-MM-DD')).toBe('2026-10-05');
+describe('sameRecurrenceSettings', () => {
+  const parsed = parseRecurrence(['RRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=1SU;BYMONTHDAY=-1;COUNT=12;UNTIL=20261231T235959Z', 'EXDATE;VALUE=DATE:20261005', 'RDATE;VALUE=DATE:20261101']);
+
+  it('フォーム値が初期値と同じなら true（除外日の区切り・曜日順序は正規化して比較）', () => {
+    const form = {
+      frequency: 'MONTHLY',
+      interval: 2,
+      weekdays: [], // BYDAY=1SU の序数は UI で表現できず parsed.weekdays には入らない
+      monthDay: -1,
+      month: '',
+      count: 12,
+      until: '2026-12-31',
+      exclusions: '2026-10-05',
+      holidayAdjustment: '',
+    };
+    expect(sameRecurrenceSettings(form, parsed)).toBe(true);
   });
 
-  it('moveToNextWeekday は祝日もスキップする', () => {
-    // 10/5(月) が祝日なら 10/6(火)
-    expect(moveToNextWeekday('2026-10-03', ['2026-10-05']).format('YYYY-MM-DD')).toBe('2026-10-06');
+  it('除外日が区切り文字違い・順序違いでも同一なら true', () => {
+    const base = parseRecurrence(['RRULE:FREQ=DAILY', 'EXDATE;VALUE=DATE:20261005,20261010']);
+    const form = { frequency: 'DAILY', interval: 1, weekdays: [], monthDay: '', month: '', count: '', until: '', exclusions: '2026-10-10, 2026-10-05', holidayAdjustment: '' };
+    expect(sameRecurrenceSettings(form, base)).toBe(true);
   });
 
-  it('moveToPreviousWeekday は週末を金曜へ戻す', () => {
-    expect(moveToPreviousWeekday('2026-10-04').format('YYYY-MM-DD')).toBe('2026-10-02');
+  it('いずれかの項目が変わっていれば false', () => {
+    const base = { frequency: 'WEEKLY', interval: 1, weekdays: ['MO'], monthDay: '', month: '', count: '', until: '', exclusions: '', holidayAdjustment: '' };
+    expect(sameRecurrenceSettings({ ...base, interval: 2 }, base)).toBe(false);
+    expect(sameRecurrenceSettings({ ...base, weekdays: ['TU'] }, base)).toBe(false);
+    expect(sameRecurrenceSettings({ ...base, until: '2026-12-31' }, base)).toBe(false);
+    expect(sameRecurrenceSettings({ ...base, holidayAdjustment: 'NEXT_WEEKDAY' }, base)).toBe(false);
+    expect(sameRecurrenceSettings({ ...base, exclusions: '2026-10-05' }, base)).toBe(false);
+  });
+
+  it('比較対象が無ければ false', () => {
+    expect(sameRecurrenceSettings({ frequency: 'WEEKLY' }, null)).toBe(false);
   });
 });

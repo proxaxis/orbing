@@ -41,6 +41,8 @@ declare global {
       exclusions: string;
       holidayAdjustment: string;
     };
+    /** 元イベントの recurrence 配列（フォームで未変更の場合のみ。UI で表現できないパーツを保持するため） */
+    rawRecurrence?: string[] | null;
     /** 写真共有アルバムを作成するか */
     createPhotoAlbum: boolean;
     /** イベント個別のカラー ID（'' はカレンダーの色を使う） */
