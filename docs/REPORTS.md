@@ -82,3 +82,5 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-13 79f4fae 繰り返しフォームで "第N曜日" "最終曜日" "毎月末日" を選択可能に. BYDAY 序数 (1SU 等) の parse/build 対応, 月次に "曜日の位置" セレクト追加, 序数混在は未変更再送で保持, Quick Add も "毎月第2火曜" "毎月末日" (BYMONTHDAY=-1) を変換可能に. 全 274 件パス
 
 - 2026-12-13 ee5845d 天気の場所設定にサジェストと現在地取得を追加, 表示はアイコンのみに. 場所入力に地名サジェスト (最大 5 件) を表示し選択で座標 (weatherCoords, Drive 同期対象) を保存してジオコーディングをスキップ, "現在地" ボタンで端末の位置情報から設定可能. Android に ACCESS_COARSE/FINE_LOCATION, iOS に NSLocationWhenInUseUsageDescription を追加. 月ビューの気温表示を除去し予報取得も weather_code のみに. resolvedLocation の再ジオコーディング漏れも修正. 全 276 件パス
+
+- 2026-12-13 7484fba 下部ペイン (DateEventsView) の日別予定タイトルに天気を表示. 選択中の日付が予報期間内ならアイコン + 天気テキスト + 最高/最低気温を表示. weather.js に WMO コード→日本語テキストの weatherText を追加, 気温取得を復元. 全 277 件パス
