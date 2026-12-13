@@ -106,11 +106,11 @@ async function onSelectContextMenu(action, evt) {
       <template #center>
         <h2 class="title">
           {{ dayjs(userStore.nowSelectedDate ?? undefined).format('YYYY年 MM月 D日 (ddd)') }} <small>{{ events.length }}件</small>
-          <span v-if="selectedDateWeather" class="day-weather" :aria-label="`天気 ${selectedDateWeather.text} 最高${selectedDateWeather.max}度 最低${selectedDateWeather.min}度`">
-            <WeatherIcon :icon="selectedDateWeather.icon" />
-            <span>{{ selectedDateWeather.text }} {{ selectedDateWeather.max }}°/{{ selectedDateWeather.min }}°</span>
-          </span>
         </h2>
+        <p v-if="selectedDateWeather" class="day-weather" :aria-label="`天気 ${selectedDateWeather.text} 最高${selectedDateWeather.max}度 最低${selectedDateWeather.min}度`">
+          <WeatherIcon :icon="selectedDateWeather.icon" />
+          <span>{{ selectedDateWeather.text }} - {{ selectedDateWeather.max }}°/{{ selectedDateWeather.min }}°</span>
+        </p>
       </template>
       <template #sub>
         <button v-if="userStore.isMobile" type="button" class="icon-x-mark-wrapper" title="下部ペインを閉じる" aria-label="下部ペインを閉じる" @click="props.collapseMobileSubPane">
@@ -148,14 +148,14 @@ ul {
   gap: var(--space-xxs);
 }
 
-.title .day-weather {
-  display: inline-flex;
+.day-weather {
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-xxs);
-  margin-left: var(--space-xs);
+  margin: 0;
   color: var(--text-light);
   font-size: var(--text-size-xs);
-  font-weight: normal;
   white-space: nowrap;
 }
 
