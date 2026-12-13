@@ -41,6 +41,8 @@ export const CACHE_KEYS = Object.freeze({
   RECENT_EVENT_TAGS: 'recent-event-tags',
   /** 天気予報（座標解決済みの地名と日別予報）の保存キー */
   WEATHER: 'orbit-weather',
+  /** 招待通知済みのイベントキー（calendarId|eventId）の保存キー */
+  INVITATIONS: 'orbit-invitations',
   /** 絵文字の履歴の保存キー */
   EMOJI_HISTORY: 'emoji-history',
   /** 絵文字のカテゴリ上書きの保存キー */

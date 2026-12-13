@@ -9,6 +9,7 @@ import router from '@/router/index.js';
 import { CACHE_KEYS, SYNC_TAGS, readCache, registerBackgroundSync, registerPeriodicBackgroundSync, writeCache } from '@/composables/useCache.js';
 import { ensurePushSubscription, syncPushSchedule } from '@/composables/usePushNotifications.js';
 import { buildAllDayTaskDigestEntries, DEFAULT_TASK_NOTIFICATION_TIMES, isTaskCompleted, isTaskEvent, normalizeTaskNotificationTimes } from '@/services/task-events.js';
+import { invitationKey, pendingInvitations } from '@/services/event-invites.js';
 import { cancelAllNativeNotifications, initNativeNotificationActions, nativeNotificationPermission, nativeNotificationsSupported, requestNativeNotificationPermission, showNativeNotification, syncNativeNotifications } from '@/services/native-notifications.js';
 
 /** スケジュールに保存する通知エントリの上限 */
@@ -263,6 +264,29 @@ async function deliverTaskDigestNotification(entry) {
 }
 
 /**
+ * イベント招待の通知を送信する。タップすると出欠回答のあるイベント詳細を開く
+ * @param {any} evt イベント（自分の参加者エントリが needsAction のもの）
+ * @returns {Promise<void>}
+ */
+async function deliverInvitationNotification(evt) {
+  const start = eventStartOf(evt);
+  const organizer = evt?.raw?.organizer?.displayName || evt?.raw?.organizer?.email || '';
+  const body = `${organizer ? `${organizer} からの招待` : '招待されました'}${start ? ` ${start.format('M月D日 (ddd) HH:mm')}` : ''}`;
+  const options = {
+    body,
+    tag: `orbit-invite-${invitationKey(evt)}`,
+    icon: '/android-chrome-192x192.png',
+    badge: '/android-chrome-192x192.png',
+    data: {
+      eid: evt?.id ?? null,
+      cid: evt?.calendarId ?? null,
+      url: `${import.meta.env.BASE_URL}evt/detail?eid=${encodeURIComponent(evt?.id ?? '')}&cid=${encodeURIComponent(evt?.calendarId ?? '')}`,
+    },
+  };
+  await showSystemNotification(`招待: ${evt?.summary ?? evt?.raw?.summary ?? '予定'}`, options);
+}
+
+/**
  * スケジュールエントリから通知文言を生成する（ネイティブ同期用。文言は Web Push と揃える）
  * @param {any} entry 通知スケジュールエントリ
  * @param {string} url 通知タップ時の遷移先 URL
@@ -349,6 +373,19 @@ export async function rescheduleNotifications() {
       }
     }
   }
+
+  // 自分への新着招待を通知する。初回スキャン（キャッシュ無し）では現在の未回答分を
+  // 既知として記録するだけにし、既存招待の一斉通知を防ぐ
+  const storedInvites = await readCache(CACHE_KEYS.INVITATIONS, null);
+  const seenInvites = new Set(Array.isArray(storedInvites) ? storedInvites : []);
+  const invitesPrimed = Array.isArray(storedInvites);
+  for (const evt of pendingInvitations(storedEvents)) {
+    const inviteKey = invitationKey(evt);
+    if (seenInvites.has(inviteKey)) continue;
+    seenInvites.add(inviteKey);
+    if (invitesPrimed) await deliverInvitationNotification(evt);
+  }
+  await writeCache(CACHE_KEYS.INVITATIONS, [...seenInvites].slice(-500));
 
   // 終日タスクは設定時刻に日次ダイジェストとしてまとめて通知する
   for (const entry of buildAllDayTaskDigestEntries(storedEvents, windowStart, windowEnd, taskNotifyTimes, occurrenceStarts)) {
