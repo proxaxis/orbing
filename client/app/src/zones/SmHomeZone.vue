@@ -154,6 +154,11 @@ function onSubContentRef(element) {
       :deep(.menu-bar ~ *) {
         display: none;
       }
+
+      // 最小化中は閉じる（×）ボタンも隠す（タップできてしまうと紛らわしいため）
+      :deep(.menu-bar button:has(.icon-x-mark)) {
+        display: none;
+      }
     }
   }
 

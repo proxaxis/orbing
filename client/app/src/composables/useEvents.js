@@ -135,7 +135,8 @@ function toHandyEvent(evt, calendarId, calendarColor) {
   return {
     id: evt.id ?? 'unknown',
     calendarId: calendarId ?? 'unknown',
-    summary: evt.summary ?? 'Unknown Event',
+    // 共有カレンダーの非公開イベントは summary が伏せられるため "非公開" と表示する
+    summary: evt.summary ?? (evt.visibility === 'private' ? '非公開' : 'Unknown Event'),
     description: stripTagsFromDescription(evt.description ?? '', tags),
     tags,
     location: evt.location ?? '',

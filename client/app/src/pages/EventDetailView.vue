@@ -48,6 +48,14 @@ const hasOtherAttendees = computed(() => eventActions.hasOtherAttendees(event.va
 /** @type {ComputedRef<boolean>} イベントの属するカレンダーに書き込み権限があるか（ない場合は編集・削除を表示しない） */
 const canWriteCalendar = computed(() => calendarStore.listWritableCalendars.some((calendar) => calendar.id === event.value?.calendarId));
 
+// 共有カレンダー側で詳細が伏せられた非公開イベント（summary/subject が返らない）か
+const isPrivateMasked = computed(() => {
+  const raw = event.value?.raw;
+  if (!raw) return false;
+  if (raw.visibility === 'private') return !raw.summary;
+  return raw.sensitivity === 'private' && !raw.subject;
+});
+
 /** @type {ComputedRef<boolean>} タスクイベントかどうか */
 const isTask = computed(() => isTaskEvent(event.value));
 /** @type {ComputedRef<boolean>} タスクプロパティの変更権限があるか（主催者・書き込み可カレンダー・編集許可された招待者） */
@@ -281,6 +289,7 @@ watch(
           <CalendarRibbon :cid="event?.calendarId" />
         </div>
       </div>
+      <p v-if="isPrivateMasked" class="private-masked-notice">このイベントは非公開に設定されています</p>
       <dl>
         <div class="detail-row">
           <dt>
@@ -458,6 +467,11 @@ article {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+
+.private-masked-notice {
+  color: var(--text-light);
+  font-size: var(--text-size-sm);
 }
 
 .heading {

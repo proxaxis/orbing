@@ -60,7 +60,8 @@ export function toTeamsEvent(evt, calendarId, calendarColor) {
   return {
     id: evt.id ?? 'unknown',
     calendarId: calendarId ?? 'unknown',
-    summary: evt.subject ?? 'Unknown Event',
+    // 共有カレンダーの非公開イベントは subject が伏せられるため "非公開" と表示する
+    summary: evt.subject ?? (evt.sensitivity === 'private' ? '非公開' : 'Unknown Event'),
     description: evt.bodyPreview ?? '',
     tags: [],
     location: evt.location?.displayName ?? '',
