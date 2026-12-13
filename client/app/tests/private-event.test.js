@@ -79,6 +79,46 @@ describe('非公開イベントの表示', () => {
   });
 });
 
+describe('共有イベントのアイコン非表示', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    useCalendarStore().setCalendars([
+      { id: 'shared@example.com', summary: '共有', accessRole: 'reader' },
+      { id: 'own@example.com', summary: '自分', accessRole: 'owner' },
+    ]);
+  });
+
+  /** @param {string} id @returns {any} アイコン付きの Google イベント形 */
+  const iconEvent = (id) => ({
+    id,
+    status: 'confirmed',
+    updated: '2025-01-01T00:00:00Z',
+    start: { dateTime: '2026-12-15T10:00:00+09:00' },
+    end: { dateTime: '2026-12-15T11:00:00+09:00' },
+    extendedProperties: { shared: { icon: '🍚' } },
+  });
+
+  async function fetchItems() {
+    mocks.listEventsBatch.mockImplementation(async (_token, requests) => requests.map(() => ({ ok: true, items: [iconEvent('e1')] })));
+    const eventStore = useEventStore();
+    await useEvents().listEvents(2026, 11);
+    await vi.waitFor(() => expect(eventStore.getCachedEntry('shared@example.com:2026:11')).toBeTruthy());
+    await vi.waitFor(() => expect(eventStore.getCachedEntry('own@example.com:2026:11')).toBeTruthy());
+    return eventStore;
+  }
+
+  it('共有カレンダー（owner 権限なし）のイベントはアイコンを表示しない', async () => {
+    const eventStore = await fetchItems();
+    expect(eventStore.getCachedEntry('shared@example.com:2026:11').items.find((event) => event.id === 'e1').icon).toBeUndefined();
+  });
+
+  it('自分のカレンダーのイベントはアイコンを表示する', async () => {
+    const eventStore = await fetchItems();
+    expect(eventStore.getCachedEntry('own@example.com:2026:11').items.find((event) => event.id === 'e1').icon).toBe('🍚');
+  });
+});
+
 describe('Teams 非公開イベントの表示', () => {
   const calendarColor = { colorId: undefined, backgroundColor: '#6264a7', foregroundColor: '#ffffff' };
 

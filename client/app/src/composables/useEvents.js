@@ -10,6 +10,7 @@ import * as gCalAPI from '@/services/google-calendar-api.js';
 import { useAuthStore } from '@/stores/auth.js';
 import { useCalendarStore } from '@/stores/calendar.js';
 import { useEventStore } from '@/stores/event.js';
+import { useShareStore } from '@/stores/share.js';
 import { useUserStore } from '@/stores/user.js';
 import { rescheduleNotifications } from '@/composables/useNotifications.js';
 import { CACHE_KEYS, SYNC_TAGS, registerBackgroundSync, writeCache } from '@/composables/useCache.js';
@@ -124,6 +125,21 @@ export function notifyEventDataChanged() {
 }
 
 /**
+ * 他人のカレンダー由来の "共有イベント" かどうか。
+ * Google 共有カレンダー（owner 権限を持たないカレンダー）と期間指定共有の
+ * コピーカレンダーを共有扱いにする。誕生日・Teams の仮想カレンダーは除く
+ * @param {string} calendarId 所属カレンダー ID
+ * @returns {boolean}
+ */
+function isSharedCalendarEvent(calendarId) {
+  if (isBirthdayCalendarId(calendarId) || isTeamsCalendarId(calendarId)) return false;
+  if (useShareStore().copyCalendarIds.has(calendarId)) return true;
+  const calendar = [...useCalendarStore().list, ...useCalendarStore().sessionCalendars].find((cal) => cal.id === calendarId);
+  if (!calendar) return false;
+  return !calendar.primary && calendar.accessRole !== 'owner';
+}
+
+/**
  * Google Calendar API のイベントを表示用モデルへ変換する
  * @param {GoogleCalendarEvent} evt API イベント
  * @param {string} calendarId 所属カレンダー ID
@@ -143,7 +159,8 @@ function toHandyEvent(evt, calendarId, calendarColor) {
     startDateTime: dayjs(evt.start?.dateTime ?? evt.start?.date),
     endDateTime: dayjs(evt.end?.dateTime ?? evt.end?.date),
     isAllDay: !!evt.start?.date,
-    icon: evt.extendedProperties?.shared?.icon ?? (evt.eventType === 'birthday' ? '🎂' : undefined),
+    // 共有イベントのアイコンは相手側の設定なので表示しない
+    icon: isSharedCalendarEvent(calendarId) ? undefined : (evt.extendedProperties?.shared?.icon ?? (evt.eventType === 'birthday' ? '🎂' : undefined)),
     eventColorId: evt.colorId,
     calendarColorId: calendarColor.colorId,
     calendarBackgroundColor: calendarColor.backgroundColor,
