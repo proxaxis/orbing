@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cell_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingTop="2dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <ImageView
+            android:id="@+id/day_circle"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="start|top"
+            android:src="@drawable/widget_circle_shape"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/day_num"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start"
+            android:paddingStart="3dp"
+            android:paddingTop="1dp"
+            android:textSize="13sp"
+            android:textColor="@color/widget_text" />
+
+        <ImageView
+            android:id="@+id/day_wx"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:layout_gravity="end|top"
+            android:layout_marginTop="3dp"
+            android:layout_marginEnd="2dp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/cell_chips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingEnd="2dp" />
+</LinearLayout>
