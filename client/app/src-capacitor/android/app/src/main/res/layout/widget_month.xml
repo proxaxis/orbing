@@ -28,7 +28,7 @@
             android:textStyle="bold"
             android:textColor="@color/widget_text" />
 
-        <View
+        <TextView
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
@@ -74,7 +74,7 @@
             android:gravity="center" android:textSize="11sp" android:text="土" android:textColor="@color/widget_sat" />
     </LinearLayout>
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="2dp"

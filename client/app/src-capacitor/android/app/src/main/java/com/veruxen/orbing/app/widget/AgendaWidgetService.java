@@ -3,6 +3,7 @@ package com.veruxen.orbing.app.widget;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 import com.veruxen.orbing.app.R;
@@ -18,16 +19,25 @@ public class AgendaWidgetService extends RemoteViewsService {
 
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new AgendaFactory(getApplicationContext());
+        String targetDate = intent.getStringExtra(AgendaWidgetProvider.EXTRA_TARGET_DATE);
+        return new AgendaFactory(getApplicationContext(), targetDate);
     }
 
     private static class AgendaFactory implements RemoteViewsFactory {
 
-        private final Context context;
-        private List<JSONObject> items = new ArrayList<>();
+        private static final SimpleDateFormat YMD = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        /** 「次の予定」表示時に時刻列へ出す日付 (M/d) */
+        private static final SimpleDateFormat MD = new SimpleDateFormat("M/d", Locale.JAPAN);
 
-        AgendaFactory(Context context) {
+        private final Context context;
+        private final String targetDate;
+        private List<JSONObject> items = new ArrayList<>();
+        /** 今日が空で次の予定を表示しているとき true（時刻列を日付表示に変える） */
+        private boolean upcomingMode;
+
+        AgendaFactory(Context context, String targetDate) {
             this.context = context;
+            this.targetDate = targetDate != null ? targetDate : YMD.format(new Date());
         }
 
         @Override
@@ -35,8 +45,12 @@ public class AgendaWidgetService extends RemoteViewsService {
 
         @Override
         public void onDataSetChanged() {
-            String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-            items = WidgetData.eventsOn(context, today);
+            items = WidgetData.eventsOn(context, targetDate);
+            String today = YMD.format(new Date());
+            upcomingMode = targetDate.equals(today) && items.isEmpty();
+            if (upcomingMode) {
+                items = WidgetData.upcomingEvents(context, today, 30);
+            }
         }
 
         @Override
@@ -62,16 +76,40 @@ public class AgendaWidgetService extends RemoteViewsService {
             }
             views.setInt(R.id.event_accent, "setColorFilter", color);
 
-            String time = e.optBoolean("allDay") ? "終日" : e.optString("time", "");
+            String time;
+            if (e.optBoolean("allDay")) {
+                time = "終日";
+            } else if (upcomingMode) {
+                time = MD.format(parseYmd(e.optString("date")));
+            } else {
+                time = e.optString("time", "");
+            }
             views.setTextViewText(R.id.event_time, time);
 
             String icon = e.optString("icon", "");
             views.setTextViewText(R.id.event_title, icon.isEmpty() ? e.optString("title", "") : icon + e.optString("title", ""));
 
-            views.setOnClickFillInIntent(R.id.event_title, new Intent());
-            views.setOnClickFillInIntent(R.id.event_time, new Intent());
-            views.setOnClickFillInIntent(R.id.event_accent, new Intent());
+            // 予定タップ → アプリのイベント詳細画面を開くカスタムスキーム URI
+            Intent fillIn = new Intent();
+            String eid = e.optString("eid", "");
+            String cid = e.optString("cid", "");
+            if (!eid.isEmpty() && !cid.isEmpty()) {
+                fillIn.setAction(Intent.ACTION_VIEW);
+                fillIn.setData(Uri.parse("com.veruxen.orbing.app://event?eid=" + Uri.encode(eid) + "&cid=" + Uri.encode(cid)));
+            }
+            views.setOnClickFillInIntent(R.id.event_row, fillIn);
+            views.setOnClickFillInIntent(R.id.event_title, fillIn);
+            views.setOnClickFillInIntent(R.id.event_time, fillIn);
+            views.setOnClickFillInIntent(R.id.event_accent, fillIn);
             return views;
+        }
+
+        private static Date parseYmd(String ymd) {
+            try {
+                return YMD.parse(ymd);
+            } catch (java.text.ParseException ex) {
+                return new Date();
+            }
         }
 
         @Override

@@ -52,6 +52,8 @@ function expandEvent(evt, rangeStart, rangeEnd) {
       color,
       allDay: evt.isAllDay,
       icon: evt.icon ?? '',
+      eid: evt.id ?? '',
+      cid: evt.calendarId ?? '',
     });
     if (out.length >= MAX_EVENTS) break;
   }
@@ -83,6 +85,27 @@ export async function syncWidgetData(forecastByDate = {}) {
     });
   } catch (error) {
     console.warn('Widget sync failed.', error);
+  }
+}
+
+/**
+ * ウィジェット発のディープリンク (com.veruxen.orbing.app://event?eid=..&cid=..) を開く。
+ * 予定タップでイベント詳細画面へ遷移する。該当リンクなら true を返す
+ * @param {import('vue-router').Router} router Vue Router インスタンス
+ * @param {string|undefined} url ディープリンク URL
+ * @returns {boolean}
+ */
+export function openWidgetDeepLink(router, url) {
+  try {
+    const parsed = new URL(url ?? '');
+    if (parsed.protocol !== 'com.veruxen.orbing.app:' || parsed.hostname !== 'event') return false;
+    const eid = parsed.searchParams.get('eid');
+    const cid = parsed.searchParams.get('cid');
+    if (!eid || !cid) return false;
+    router.push({ name: 'EventDetail', query: { eid, cid } });
+    return true;
+  } catch {
+    return false;
   }
 }
 

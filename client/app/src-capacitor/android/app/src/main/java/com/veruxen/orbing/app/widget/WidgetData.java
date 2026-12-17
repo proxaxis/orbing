@@ -53,15 +53,34 @@ public final class WidgetData {
             JSONObject e = events.optJSONObject(i);
             if (e != null && ymd.equals(e.optString("date"))) out.add(e);
         }
-        Collections.sort(out, new Comparator<JSONObject>() {
-            @Override
-            public int compare(JSONObject a, JSONObject b) {
-                if (a.optBoolean("allDay") != b.optBoolean("allDay")) return a.optBoolean("allDay") ? -1 : 1;
-                return a.optString("time", "").compareTo(b.optString("time", ""));
-            }
-        });
+        Collections.sort(out, EVENT_ORDER);
         return out;
     }
+
+    /** 指定日以降の予定を日付・終日・時刻順で最大 limit 件返す（「次の予定」表示用） */
+    public static List<JSONObject> upcomingEvents(Context ctx, String afterYmd, int limit) {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject payload = payload(ctx);
+        if (payload == null) return out;
+        JSONArray events = payload.optJSONArray("events");
+        if (events == null) return out;
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject e = events.optJSONObject(i);
+            if (e != null && e.optString("date", "").compareTo(afterYmd) > 0) out.add(e);
+        }
+        Collections.sort(out, EVENT_ORDER);
+        return out.subList(0, Math.min(out.size(), limit));
+    }
+
+    private static final Comparator<JSONObject> EVENT_ORDER = new Comparator<JSONObject>() {
+        @Override
+        public int compare(JSONObject a, JSONObject b) {
+            int c = a.optString("date", "").compareTo(b.optString("date", ""));
+            if (c != 0) return c;
+            if (a.optBoolean("allDay") != b.optBoolean("allDay")) return a.optBoolean("allDay") ? -1 : 1;
+            return a.optString("time", "").compareTo(b.optString("time", ""));
+        }
+    };
 
     /** 指定日の天気予報。予報期間外なら null */
     public static JSONObject weatherOn(Context ctx, String ymd) {
