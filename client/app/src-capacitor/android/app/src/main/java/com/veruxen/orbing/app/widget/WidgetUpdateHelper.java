@@ -19,6 +19,12 @@ public final class WidgetUpdateHelper {
             mgr.notifyAppWidgetViewDataChanged(agendaIds, R.id.event_list);
         }
 
+        int[] agendaSmallIds = mgr.getAppWidgetIds(new ComponentName(ctx, AgendaWidgetSmallProvider.class));
+        if (agendaSmallIds.length > 0) {
+            new AgendaWidgetSmallProvider().onUpdate(ctx, mgr, agendaSmallIds);
+            mgr.notifyAppWidgetViewDataChanged(agendaSmallIds, R.id.event_list);
+        }
+
         int[] monthIds = mgr.getAppWidgetIds(new ComponentName(ctx, MonthWidgetProvider.class));
         if (monthIds.length > 0) {
             new MonthWidgetProvider().onUpdate(ctx, mgr, monthIds);

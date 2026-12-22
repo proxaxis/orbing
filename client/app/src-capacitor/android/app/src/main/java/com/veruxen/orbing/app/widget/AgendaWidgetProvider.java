@@ -20,12 +20,23 @@ public class AgendaWidgetProvider extends AppWidgetProvider {
 
     static final String EXTRA_TARGET_DATE = "target_date";
 
-    private static final String ACTION_PREV = "com.veruxen.orbing.app.widget.AGENDA_PREV";
-    private static final String ACTION_NEXT = "com.veruxen.orbing.app.widget.AGENDA_NEXT";
+    protected static final String ACTION_PREV = "com.veruxen.orbing.app.widget.AGENDA_PREV";
+    protected static final String ACTION_NEXT = "com.veruxen.orbing.app.widget.AGENDA_NEXT";
     private static final String OFFSET_PREFIX = "agenda_offset_";
 
     private static final SimpleDateFormat YMD = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
     private static final SimpleDateFormat WEEKDAY = new SimpleDateFormat("E曜日", Locale.JAPAN);
+
+    /** ルートレイアウトのリソース ID（2x2 版はサブクラスが差し替える） */
+    protected int layoutRes() {
+        return R.layout.widget_agenda;
+    }
+
+    /** 前後日ナビのタップ領域を配線する（2x2 はヘッダ左右の透明ゾーンに差し替える） */
+    protected void applyDayNav(RemoteViews views, Context context, int widgetId) {
+        views.setOnClickPendingIntent(R.id.day_prev, dayAction(context, widgetId, ACTION_PREV));
+        views.setOnClickPendingIntent(R.id.day_next, dayAction(context, widgetId, ACTION_NEXT));
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -63,8 +74,8 @@ public class AgendaWidgetProvider extends AppWidgetProvider {
         return date;
     }
 
-    static RemoteViews buildViews(Context context, int widgetId) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_agenda);
+    RemoteViews buildViews(Context context, int widgetId) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), layoutRes());
         int offset = offsetOf(context, widgetId);
         Calendar target = targetDate(context, widgetId);
 
@@ -111,14 +122,14 @@ public class AgendaWidgetProvider extends AppWidgetProvider {
         Intent home = new Intent(context, MainActivity.class);
         views.setOnClickPendingIntent(R.id.agenda_header, PendingIntent.getActivity(context, widgetId + 10000, home, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
-        views.setOnClickPendingIntent(R.id.day_prev, dayAction(context, widgetId, ACTION_PREV));
-        views.setOnClickPendingIntent(R.id.day_next, dayAction(context, widgetId, ACTION_NEXT));
+        applyDayNav(views, context, widgetId);
 
         return views;
     }
 
-    private static PendingIntent dayAction(Context context, int widgetId, String action) {
-        Intent intent = new Intent(context, AgendaWidgetProvider.class);
+    protected PendingIntent dayAction(Context context, int widgetId, String action) {
+        // サブクラス (2x2 版) からも自分自身のプロバイダへブロードキャストする
+        Intent intent = new Intent(context, getClass());
         intent.setAction(action);
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
         return PendingIntent.getBroadcast(context, widgetId * 2 + (ACTION_NEXT.equals(action) ? 1 : 0), intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

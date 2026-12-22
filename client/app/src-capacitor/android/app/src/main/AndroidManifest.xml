@@ -48,6 +48,20 @@
                 android:resource="@xml/widget_agenda_info" />
         </receiver>
         <receiver
+            android:name=".widget.AgendaWidgetSmallProvider"
+            android:exported="false"
+            android:label="@string/widget_agenda_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_agenda_small_info" />
+        </receiver>
+        <receiver
             android:name=".widget.MonthWidgetProvider"
             android:exported="false"
             android:label="@string/widget_month_label">

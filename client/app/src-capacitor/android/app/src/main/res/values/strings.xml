@@ -6,6 +6,8 @@
     <string name="custom_url_scheme">com.veruxen.orbing.app</string>
     <string name="widget_agenda_label">今日の予定</string>
     <string name="widget_agenda_desc">今日の予定と天気を表示します</string>
+    <string name="widget_agenda_small_label">今日の予定 (小)</string>
+    <string name="widget_agenda_small_desc">今日の予定と天気をコンパクトに表示します</string>
     <string name="widget_month_label">月間カレンダー</string>
     <string name="widget_month_desc">月間カレンダーと天気を表示します</string>
 </resources>
