@@ -243,7 +243,7 @@ class MainActivity : AppCompatActivity() {
                             if (ev.eventTime - cellDownTime > 500) {
                                 selRangeIdx = (wi * 7 + col)..(wi * 7 + col)
                                 render()
-                                showDayContextMenu()
+                                showDayContextMenu(ev.rawX, ev.rawY)
                                 true
                             } else false
                         else -> false
@@ -463,8 +463,10 @@ class MainActivity : AppCompatActivity() {
         binding.menuOverlay.visibility = View.VISIBLE
         binding.menuPanel.post {
             val lp = binding.menuPanel.layoutParams as FrameLayout.LayoutParams
-            lp.leftMargin = x?.toInt() ?: (binding.menuOverlay.width - binding.menuPanel.width - 10.dp())
-            lp.topMargin = y?.toInt() ?: 48.dp()
+            val maxX = binding.menuOverlay.width - binding.menuPanel.width - 10.dp()
+            val maxY = binding.menuOverlay.height - binding.menuPanel.height - 10.dp()
+            lp.leftMargin = (x?.toInt() ?: maxX).coerceIn(10.dp(), maxX)
+            lp.topMargin = (y?.toInt() ?: 48.dp()).coerceIn(10.dp(), maxY)
             binding.menuPanel.layoutParams = lp
         }
     }
@@ -518,7 +520,7 @@ class MainActivity : AppCompatActivity() {
         showMenu(items)
     }
 
-    private fun showDayContextMenu() {
+    private fun showDayContextMenu(x: Float? = null, y: Float? = null) {
         showMenu(listOf(
             MenuItem("pencil", "予定を作成") {
                 startActivity(Intent(this, EventFormActivity::class.java).putExtra("mode", "create"))
@@ -529,7 +531,7 @@ class MainActivity : AppCompatActivity() {
             MenuItem("note-sticky", "テンプレートで作成") {
                 startActivity(Intent(this, TemplateListActivity::class.java))
             },
-        ), x = 40f * dp)
+        ), x = x, y = y)
     }
 
     private fun showCardMenu() {
