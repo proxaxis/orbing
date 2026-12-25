@@ -64,17 +64,28 @@ class MainActivity : AppCompatActivity() {
     private val collapsedH get() = 84.dp()
     private val minH get() = 160.dp()
 
+    private var paneMoved = false
+    private val paneLongPress = Runnable { showDayContextMenu() }
+
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun setupPaneDrag() {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val listener = View.OnTouchListener { _, ev ->
             val maxH = ((binding.root.height) * 0.85f).toInt()
             when (ev.action) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     paneDragStartY = ev.rawY
                     paneDragStartHeight = binding.datePane.height
+                    paneMoved = false
+                    // 長押し = 選択日のコンテキストメニュー (セル側は範囲選択専用)
+                    handler.postDelayed(paneLongPress, 550)
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(ev.rawY - paneDragStartY) > 8) {
+                        paneMoved = true
+                        handler.removeCallbacks(paneLongPress)
+                    }
                     val h = (paneDragStartHeight + (paneDragStartY - ev.rawY))
                         .toInt().coerceIn(collapsedH, maxH)
                     binding.datePane.layoutParams =
@@ -85,6 +96,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
+                    handler.removeCallbacks(paneLongPress)
                     // 150dp 未満まで縮めたらタイトルバーだけの最小化状態へ
                     if (binding.datePane.height < 150.dp()) {
                         binding.datePane.layoutParams =
@@ -92,6 +104,10 @@ class MainActivity : AppCompatActivity() {
                         binding.paneScroll.visibility = View.GONE
                         updateFabMargin()
                     }
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(paneLongPress)
                     true
                 }
                 else -> false
@@ -111,10 +127,22 @@ class MainActivity : AppCompatActivity() {
     // ---------- ビュー切替 ----------
 
     private fun render() {
-        binding.toolbarTitle.text = when (mode) {
-            Mode.MONTH -> "2026年 12月"
-            Mode.VERTICAL -> "2026年 12月"
-            Mode.WEEK -> "12/21 - 12/27"
+        when (mode) {
+            Mode.MONTH, Mode.VERTICAL -> {
+                binding.toolbarTitle.text = "12月"
+                binding.toolbarYear.text = "2026年"
+                binding.toolbarYear.visibility = View.VISIBLE
+                binding.toolbarTitle.post {
+                    // "12月" を中央に, 年はその右に小さく
+                    val mw = binding.toolbarTitle.paint.measureText("12月")
+                    val yw = binding.toolbarYear.paint.measureText("2026年")
+                    binding.toolbarYear.translationX = (mw + yw) / 2 + 6.dp()
+                }
+            }
+            Mode.WEEK -> {
+                binding.toolbarTitle.text = "12/21 - 12/27"
+                binding.toolbarYear.visibility = View.GONE
+            }
         }
         val inflater = LayoutInflater.from(this)
         binding.viewContainer.removeAllViews()
@@ -203,7 +231,6 @@ class MainActivity : AppCompatActivity() {
                     render()
                     openPane(wi * 7 + col, wi * 7 + col)
                 }
-                cell.setOnLongClickListener { showDayContextMenu(); true }
                 row.addView(cell)
             }
             grid.addView(row)
