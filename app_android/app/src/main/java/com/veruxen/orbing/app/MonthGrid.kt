@@ -33,7 +33,10 @@ class MonthGrid @JvmOverloads constructor(
     private var dragging = false
     private var horizontal = false
     private var cancelSent = false
+    private var lpFired = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val lpHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val lpRunnable = Runnable { lpFired = true }
 
     /** 水平方向が優位かつ幅の3割を超えたら月移動スワイプとみなす */
     private fun isHorizontalSwipe(ev: MotionEvent): Boolean {
@@ -51,12 +54,15 @@ class MonthGrid @JvmOverloads constructor(
                 dragging = false
                 horizontal = false
                 cancelSent = false
+                lpFired = false
+                lpHandler.postDelayed(lpRunnable, 500)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (downPos != null && !dragging &&
                     (kotlin.math.abs(ev.x - downX) > slop || kotlin.math.abs(ev.y - downY) > slop)
                 ) {
                     dragging = true
+                    lpHandler.removeCallbacks(lpRunnable)
                     return true
                 }
             }
@@ -68,35 +74,41 @@ class MonthGrid @JvmOverloads constructor(
         val down = downPos ?: return false
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                if (!horizontal && isHorizontalSwipe(ev)) {
+                // 長押し成立後は常に範囲選択モード, 未成立なら水平スワイプのみ検出
+                if (!lpFired && !horizontal && isHorizontalSwipe(ev)) {
                     horizontal = true
                     if (!cancelSent) {
                         cancelSent = true
                         onRangeCancel?.invoke()
                     }
                 }
-                if (!horizontal) {
+                if (lpFired) {
                     cellResolver?.invoke(ev.x, ev.y)?.let { onRangeUpdate?.invoke(down, it) }
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (horizontal || isHorizontalSwipe(ev)) {
+                if (horizontal || (!lpFired && isHorizontalSwipe(ev))) {
                     val dx = ev.x - downX
                     onSwipe?.invoke(if (dx < 0) 1 else -1)
-                } else {
+                } else if (lpFired) {
+                    // 長押しからのドラッグのみ範囲確定 (即ドラッグは何もしない)
                     val end = cellResolver?.invoke(ev.x, ev.y) ?: down
                     onRangeSelect?.invoke(down, end, ev.rawX, ev.rawY)
                 }
+                lpHandler.removeCallbacks(lpRunnable)
                 dragging = false
                 horizontal = false
                 cancelSent = false
+                lpFired = false
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                lpHandler.removeCallbacks(lpRunnable)
                 dragging = false
                 horizontal = false
                 cancelSent = false
+                lpFired = false
                 return true
             }
         }
