@@ -122,8 +122,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     longPress?.let { handler.removeCallbacks(it) }
-                    // 150dp 未満まで縮めたらタイトルバーだけの最小化状態へ
-                    if (pane.height < 150.dp()) {
+                    if (!paneMoved && ev.eventTime - ev.downTime < 500) {
+                        // タップ: 半分未満なら画面の半分まで開く, 半分以上なら既定に戻す
+                        val half = (binding.root.height * 0.5f).toInt()
+                        val target = if (pane.height < half) half else 220.dp()
+                        pane.layoutParams =
+                            pane.layoutParams.apply { height = target }
+                        body.visibility = View.VISIBLE
+                        updateFabMargin()
+                    } else if (pane.height < 150.dp()) {
+                        // 150dp 未満まで縮めたらタイトルバーだけの最小化状態へ
                         pane.layoutParams =
                             pane.layoutParams.apply { height = collapsedH }
                         body.visibility = View.GONE
