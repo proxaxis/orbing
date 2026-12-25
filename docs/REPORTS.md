@@ -100,3 +100,5 @@ YYYY-MM-DD | <commit> | 概要
 ## 2026-12-22 (9c79328) PR 用の Linux CI (ci.yml) を追加. client/app 変更時に lint:check と npm test を ubuntu で実行. macOS ビルドはコスト節約で含めず
 
 ## 2026-12-25 (9704d26) app_android: ネイティブ Kotlin 版の雛形と全画面 UI 試作を追加. XML レイアウト + ViewBinding 構成, FontAwesome OTF 組込の FAIconView, 月/縦/週ビューと全画面をモックデータで実装し実機検証済
+
+## 2026-12-25 (0321380) 日付ペインをドラッグ拡縮・最小化対応. 上端ハンドルで高さ調整, ✕で日付のみ表示, FABはペインに追従
