@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/drawerLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- コンテンツ: ツールバー + ビュー領域 + 日付ペイン + FAB -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFFFFF">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <!-- ツールバー -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="8dp">
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/navButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:textSize="18sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:faIcon="bars" />
+
+                <TextView
+                    android:id="@+id/toolbarTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="2026年 12月"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:textColor="#1B1B1B"
+                    android:gravity="center" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/menuButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:textSize="18sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:faIcon="ellipsis-vertical" />
+            </LinearLayout>
+
+            <!-- ビュー領域 (月/縦月/週 を差し替え) -->
+            <FrameLayout
+                android:id="@+id/viewContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <!-- 下部スペース (日付ペインがないときの高さ確保) -->
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="8dp" />
+        </LinearLayout>
+
+        <!-- FAB (自然言語予定登録) -->
+        <FrameLayout
+            android:id="@+id/fab"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="196dp"
+            android:background="@drawable/bg_fab"
+            android:elevation="6dp">
+
+            <com.veruxen.orbing.app.FAIconView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:textSize="20sp"
+                android:textColor="#FFFFFF"
+                app:faIcon="wand-magic-sparkles" />
+        </FrameLayout>
+
+        <!-- 日付ペイン (選択日の予定一覧) -->
+        <LinearLayout
+            android:id="@+id/datePane"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:elevation="4dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="…"
+                android:textSize="12sp"
+                android:textColor="#8A8F98"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/paneTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="2026年 12月 25日 (金) 2件"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#1B1B1B"
+                    android:gravity="center" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/paneClose"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:textSize="14sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:faIcon="xmark" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/paneCards"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp" />
+        </LinearLayout>
+
+        <!-- ドロップダウン/コンテキストメニューオーバーレイ -->
+        <FrameLayout
+            android:id="@+id/menuOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_overlay"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/menuPanel"
+                android:layout_width="238dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_menu_panel"
+                android:elevation="8dp"
+                android:padding="4dp" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- ナビゲーションペイン -->
+    <LinearLayout
+        android:id="@+id/navPane"
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:orientation="vertical"
+        android:background="#FFFFFF"
+        android:elevation="8dp"
+        android:padding="14dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Orbit カレンダー"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#1B1B1B" />
+
+        <!-- カレンダーリスト -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:padding="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="カレンダーリスト"
+                    android:textSize="15sp"
+                    android:textColor="#1B1B1B" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/calListChevron"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:textSize="12sp"
+                    app:faIcon="chevron-up" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/calListMenu"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:textSize="14sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:faIcon="ellipsis-vertical" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/calListRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="8dp" />
+        </LinearLayout>
+
+        <!-- セッションリスト -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="16dp"
+            android:paddingStart="12dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="セッションリスト"
+                android:textSize="15sp"
+                android:textColor="#1B1B1B" />
+
+            <com.veruxen.orbing.app.FAIconView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:textSize="12sp"
+                app:faIcon="chevron-right" />
+
+            <com.veruxen.orbing.app.FAIconView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:textSize="14sp"
+                app:faIcon="ellipsis-vertical" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.drawerlayout.widget.DrawerLayout>

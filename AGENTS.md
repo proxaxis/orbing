@@ -18,6 +18,10 @@ Google カレンダーがバックエンドの PWA. `client/`(Quasar+Vue3+Pinia,
 
 この作業環境は Docker コンテナ内で, docker デーモンは DinD (Docker-in-Docker) として同じコンテナ内で動作する. `DOCKER_HOST=tcp://localhost:2375` が環境変数として設定済みのため `docker` コマンドはそのまま使える. compose の相対パスもこの環境のパスで解決されるため `--project-directory` の指定は不要.
 
+## ユーザーの PC への SSH
+
+ユーザーの Windows PC には `/home/ubuntu/.ssh/private.wsl.host.key` を使い `192.168.2.4:49923` で SSH できる. 例: `ssh -i /home/ubuntu/.ssh/private.wsl.host.key -p 49923 me@192.168.2.4`. ADB トンネルの開設や PC 側の adb サーバ操作に使う.
+
 ## dev スタックのポートと NODE_ENV
 
 - `.env.development` は `NODE_ENV=production` を全サービスに注入する(BFF の必須変数検証や Realm 設定のため意図的).

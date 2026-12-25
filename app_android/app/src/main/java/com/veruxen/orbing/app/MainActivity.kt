@@ -1,0 +1,402 @@
+package com.veruxen.orbing.app
+
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.core.view.setMargins
+import androidx.core.view.setPadding
+import com.veruxen.orbing.app.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    private enum class Mode { MONTH, VERTICAL, WEEK }
+    private var mode = Mode.MONTH
+    private var paneOpen = false
+
+    private val dp get() = resources.displayMetrics.density
+    private fun Int.dp() = (this * dp).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.navButton.setOnClickListener {
+            binding.drawerLayout.openDrawer(GravityCompat.START)
+        }
+        binding.menuButton.setOnClickListener { showViewMenu() }
+        binding.paneClose.setOnClickListener { closePane() }
+        binding.fab.setOnClickListener {
+            startActivity(Intent(this, QuickAddActivity::class.java))
+        }
+        binding.menuOverlay.setOnClickListener { hideMenu() }
+        binding.menuPanel.setOnClickListener { /* swallow */ }
+        binding.calListMenu.setOnClickListener { showCalListMenu() }
+
+        buildNavPane()
+        render()
+    }
+
+    // ---------- ビュー切替 ----------
+
+    private fun render() {
+        binding.toolbarTitle.text = when (mode) {
+            Mode.MONTH -> "2026年 12月"
+            Mode.VERTICAL -> "2026年 12月"
+            Mode.WEEK -> "12/21 - 12/27"
+        }
+        val inflater = LayoutInflater.from(this)
+        binding.viewContainer.removeAllViews()
+        when (mode) {
+            Mode.MONTH -> {
+                val v = inflater.inflate(R.layout.view_month, binding.viewContainer, false)
+                binding.viewContainer.addView(v)
+                buildMonth(v.findViewById(R.id.monthGrid), MockData.monthWeeks)
+            }
+            Mode.VERTICAL -> {
+                val v = inflater.inflate(R.layout.view_vertical, binding.viewContainer, false)
+                binding.viewContainer.addView(v)
+                val grid = v.findViewById<LinearLayout>(R.id.verticalGrid)
+                repeat(3) { i ->
+                    buildMonth(grid, MockData.monthWeeks, weeksHeight = false)
+                    val label = TextView(this).apply {
+                        text = "2027年 ${i + 1}月"
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        setTextColor(Color.parseColor("#8A8F98"))
+                        setPadding(4.dp(), 10.dp(), 0, 4.dp())
+                    }
+                    grid.addView(label)
+                }
+            }
+            Mode.WEEK -> {
+                val v = inflater.inflate(R.layout.view_week, binding.viewContainer, false)
+                binding.viewContainer.addView(v)
+                buildWeek(v)
+            }
+        }
+    }
+
+    /** 週×7列のセルグリッドを構築する */
+    private fun buildMonth(grid: LinearLayout, weeks: List<List<MockData.Day>>, weeksHeight: Boolean = true) {
+        val inflater = LayoutInflater.from(this)
+        for (week in weeks) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            if (weeksHeight) {
+                row.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                )
+            } else {
+                row.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 70.dp()
+                )
+            }
+            for ((col, day) in week.withIndex()) {
+                val cell = inflater.inflate(R.layout.cell_day, row, false)
+                if (day.off) cell.setBackgroundResource(R.drawable.bg_off_cell)
+                else if (day.sel) cell.setBackgroundResource(R.drawable.bg_sel_cell)
+                else if (day.today) cell.setBackgroundResource(R.drawable.bg_today_cell)
+
+                val num = cell.findViewById<TextView>(R.id.dayNum)
+                num.text = day.num.toString()
+                if (col == 0) num.setTextColor(Color.parseColor("#D64541"))
+                else if (col == 6) num.setTextColor(Color.parseColor("#3B6BD6"))
+                if (day.off) num.alpha = 0.4f
+
+                val bars = cell.findViewById<LinearLayout>(R.id.bars)
+                for (bar in day.bars) {
+                    val tv = TextView(this).apply {
+                        text = bar.label
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                        setTextColor(Color.WHITE)
+                        setPadding(4.dp(), 1.dp(), 4.dp(), 1.dp())
+                        background = GradientDrawable().apply {
+                            cornerRadius = 3f * dp
+                            setColor(bar.color)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { setMargins(0, 1.dp(), 2.dp(), 0) }
+                    }
+                    tv.setOnClickListener { openEventDetail() }
+                    bars.addView(tv)
+                }
+                cell.setOnClickListener { openPane() }
+                cell.setOnLongClickListener { showDayContextMenu(); true }
+                row.addView(cell)
+            }
+            grid.addView(row)
+        }
+    }
+
+    private fun buildWeek(root: View) {
+        val canvas = root.findViewById<FrameLayout>(R.id.weekCanvas)
+        val daysRow = root.findViewById<LinearLayout>(R.id.weekDaysRow)
+
+        // 曜日行: 時計列 60dp + 7列
+        val spacer = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(56.dp(), LinearLayout.LayoutParams.MATCH_PARENT)
+        }
+        daysRow.addView(spacer)
+        val names = listOf("日", "月", "火", "水", "木", "金", "土")
+        for (i in 0..6) {
+            val t = TextView(this).apply {
+                text = names[i]
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(if (i == 4) Color.parseColor("#EF5350") else Color.parseColor("#1B1B1B"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            }
+            daysRow.addView(t)
+        }
+
+        // 時間ラベル + 罫線
+        val hourPx = 60.dp()
+        for (h in 6..23) {
+            val label = TextView(this).apply {
+                text = "%d:00".format(h)
+                textSize = 10f
+                setTextColor(Color.parseColor("#8A8F98"))
+                layoutParams = FrameLayout.LayoutParams(48.dp(), 16.dp()).apply {
+                    leftMargin = 4.dp(); topMargin = h * hourPx
+                }
+            }
+            val line = View(this).apply {
+                setBackgroundColor(Color.parseColor("#E3E7EB"))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, 1
+                ).apply { topMargin = h * hourPx + 8.dp() }
+            }
+            canvas.addView(line)
+            canvas.addView(label)
+        }
+
+        // イベントブロック
+        fun block(dayCol: Int, startMin: Int, endMin: Int, color: Int, label: String) {
+            val w = canvas.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val colW = (w - 56.dp()) / 7f
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 9f
+                setTextColor(Color.WHITE)
+                setPadding(4.dp(), 2.dp(), 4.dp(), 0)
+                background = GradientDrawable().apply {
+                    cornerRadius = 4f * dp
+                    setColor(color)
+                }
+            }
+            val lp = FrameLayout.LayoutParams(colW.toInt() - 4.dp(), ((endMin - startMin) * hourPx / 60f).toInt())
+            lp.leftMargin = 56.dp() + (colW * dayCol).toInt() + 2.dp()
+            lp.topMargin = (startMin * hourPx / 60f).toInt()
+            tv.layoutParams = lp
+            canvas.post {
+                val w2 = canvas.width
+                val colW2 = (w2 - 56.dp()) / 7f
+                lp.width = colW2.toInt() - 4.dp()
+                lp.leftMargin = 56.dp() + (colW2 * dayCol).toInt() + 2.dp()
+                tv.layoutParams = lp
+            }
+            tv.setOnClickListener { openEventDetail() }
+            canvas.addView(tv)
+        }
+
+        block(3, 10 * 60, 12 * 60, MockData.PINK, "定例MTG")
+        block(4, 13 * 60, 15 * 60, MockData.TEAL, "顧客打合せ")
+    }
+
+    // ---------- 日付ペイン ----------
+
+    private fun openPane() {
+        paneOpen = true
+        binding.datePane.visibility = View.VISIBLE
+        binding.paneTitle.text = "2026年 12月 25日 (金) 2件"
+        val inflater = LayoutInflater.from(this)
+        binding.paneCards.removeAllViews()
+        for (e in MockData.paneEvents) {
+            val card = inflater.inflate(R.layout.item_event_card, binding.paneCards, false)
+            card.findViewById<TextView>(R.id.cardTime1).text = e.time1
+            card.findViewById<TextView>(R.id.cardTime2).text = e.time2
+            card.findViewById<View>(R.id.cardDot).backgroundTintList =
+                android.content.res.ColorStateList.valueOf(e.color)
+            card.findViewById<TextView>(R.id.cardTitle).text = e.title
+            card.findViewById<TextView>(R.id.cardSub).text = e.sub
+            card.findViewById<View>(R.id.cardKebab).setOnClickListener { showCardMenu() }
+            card.setOnClickListener { openEventDetail() }
+            binding.paneCards.addView(card)
+        }
+    }
+
+    private fun closePane() {
+        paneOpen = false
+        binding.datePane.visibility = View.GONE
+    }
+
+    // ---------- ドロップダウン/コンテキストメニュー ----------
+
+    private data class MenuItem(val icon: String, val label: String, val onClick: () -> Unit)
+
+    private fun showMenu(items: List<MenuItem>, x: Float? = null, y: Float? = null) {
+        val inflater = LayoutInflater.from(this)
+        binding.menuPanel.removeAllViews()
+        for ((i, item) in items.withIndex()) {
+            val row = inflater.inflate(R.layout.item_menu_row, binding.menuPanel, false)
+            (row.findViewById<View>(R.id.menuIcon) as? FAIconView)?.setIcon(item.icon)
+            row.findViewById<TextView>(R.id.menuLabel).text = item.label
+            row.setOnClickListener { hideMenu(); item.onClick() }
+            binding.menuPanel.addView(row)
+            if (i < items.size - 1) {
+                val div = View(this).apply {
+                    setBackgroundColor(Color.parseColor("#E3E7EB"))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 1
+                    ).apply { setMargins(6.dp(), 0, 6.dp(), 0) }
+                }
+                binding.menuPanel.addView(div)
+            }
+        }
+        binding.menuOverlay.visibility = View.VISIBLE
+        binding.menuPanel.post {
+            val lp = binding.menuPanel.layoutParams as FrameLayout.LayoutParams
+            lp.leftMargin = x?.toInt() ?: (binding.menuOverlay.width - binding.menuPanel.width - 10.dp())
+            lp.topMargin = y?.toInt() ?: 48.dp()
+            binding.menuPanel.layoutParams = lp
+        }
+    }
+
+    private fun hideMenu() {
+        binding.menuOverlay.visibility = View.GONE
+    }
+
+    private fun showViewMenu() {
+        val items = when (mode) {
+            Mode.MONTH -> listOf(
+                MenuItem("magnifying-glass", "イベント検索") {
+                    startActivity(Intent(this, EventSearchActivity::class.java))
+                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
+                    startActivity(Intent(this, QuickAddActivity::class.java))
+                },
+                MenuItem("arrows-up-down", "縦スクロール表示にする") { mode = Mode.VERTICAL; render() },
+                MenuItem("bars-staggered", "TL表示にする") { mode = Mode.WEEK; render() },
+                MenuItem("gear", "個人設定") {
+                    startActivity(Intent(this, ConfigActivity::class.java))
+                },
+            )
+            Mode.VERTICAL -> listOf(
+                MenuItem("calendar-days", "月表示にする") { mode = Mode.MONTH; render() },
+                MenuItem("magnifying-glass", "イベント検索") {
+                    startActivity(Intent(this, EventSearchActivity::class.java))
+                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
+                    startActivity(Intent(this, QuickAddActivity::class.java))
+                },
+                MenuItem("bars-staggered", "TL表示にする") { mode = Mode.WEEK; render() },
+                MenuItem("gear", "個人設定") {
+                    startActivity(Intent(this, ConfigActivity::class.java))
+                },
+            )
+            Mode.WEEK -> listOf(
+                MenuItem("calendar-days", "月表示にする") { mode = Mode.MONTH; render() },
+                MenuItem("arrows-up-down", "縦スクロール表示にする") { mode = Mode.VERTICAL; render() },
+                MenuItem("magnifying-glass", "イベント検索") {
+                    startActivity(Intent(this, EventSearchActivity::class.java))
+                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
+                    startActivity(Intent(this, QuickAddActivity::class.java))
+                },
+                MenuItem("gear", "個人設定") {
+                    startActivity(Intent(this, ConfigActivity::class.java))
+                },
+            )
+        }
+        showMenu(items)
+    }
+
+    private fun showDayContextMenu() {
+        showMenu(listOf(
+            MenuItem("pencil", "予定を作成") {
+                startActivity(Intent(this, EventFormActivity::class.java).putExtra("mode", "create"))
+            },
+            MenuItem("list-check", "タスクを作成") {
+                startActivity(Intent(this, EventFormActivity::class.java).putExtra("mode", "task"))
+            },
+            MenuItem("note-sticky", "テンプレートで作成") {
+                startActivity(Intent(this, TemplateListActivity::class.java))
+            },
+        ), x = 40f * dp)
+    }
+
+    private fun showCardMenu() {
+        showMenu(listOf(
+            MenuItem("pencil", "予定を編集") {
+                startActivity(Intent(this, EventFormActivity::class.java).putExtra("mode", "edit"))
+            },
+            MenuItem("copy", "複製") {},
+            MenuItem("trash", "削除") {},
+        ))
+    }
+
+    private fun showCalListMenu() {
+        showMenu(listOf(
+            MenuItem("plus", "カレンダーを作成") {
+                startActivity(Intent(this, CalendarCreatorActivity::class.java))
+            },
+            MenuItem("magnifying-glass", "他のカレンダーを追加") {
+                startActivity(Intent(this, CalendarAdderActivity::class.java))
+            },
+        ), x = 20f * dp)
+    }
+
+    private fun showCalRowMenu() {
+        showMenu(listOf(
+            MenuItem("gear", "カレンダーの詳細") {
+                startActivity(Intent(this, CalendarDetailActivity::class.java))
+            },
+            MenuItem("share-nodes", "共有設定") {
+                startActivity(Intent(this, SharingConfigActivity::class.java))
+            },
+            MenuItem("user-plus", "期間指定の共有") {
+                startActivity(Intent(this, ShareManageActivity::class.java))
+            },
+            MenuItem("trash", "カレンダーを削除") {},
+        ), x = 20f * dp)
+    }
+
+    // ---------- ナビペイン ----------
+
+    private fun buildNavPane() {
+        val inflater = LayoutInflater.from(this)
+        binding.calListRows.removeAllViews()
+        for (cal in MockData.calendars) {
+            val row = inflater.inflate(R.layout.item_cal_row, binding.calListRows, false)
+            val check = row.findViewById<FAIconView>(R.id.calCheck)
+            check.setIcon(if (cal.checked) "square-check" else "square")
+            row.findViewById<View>(R.id.calDot).backgroundTintList =
+                android.content.res.ColorStateList.valueOf(cal.color)
+            row.findViewById<TextView>(R.id.calName).text = cal.name
+            row.findViewById<View>(R.id.calShared).visibility =
+                if (cal.shared) View.VISIBLE else View.GONE
+            row.findViewById<View>(R.id.calKebab).setOnClickListener { showCalRowMenu() }
+            binding.calListRows.addView(row)
+        }
+    }
+
+    private fun openEventDetail() {
+        startActivity(Intent(this, EventDetailActivity::class.java))
+    }
+}

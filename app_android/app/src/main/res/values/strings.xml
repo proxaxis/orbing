@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Orbing</string>
+    <string name="menu">メニュー</string>
+    <string name="main_placeholder">ネイティブ版 (Kotlin) 構築中</string>
+</resources>

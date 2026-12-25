@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="44dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/bg_card"
+    android:layout_marginTop="6dp"
+    android:paddingHorizontal="12dp">
+
+    <com.veruxen.orbing.app.FAIconView
+        android:id="@+id/infoIcon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/infoLabel"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:textSize="13sp"
+        android:textColor="#1B1B1B" />
+</LinearLayout>

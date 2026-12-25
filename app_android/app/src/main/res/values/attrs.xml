@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="FAIconView">
+        <attr name="faIcon" format="string" />
+        <attr name="faStyle" format="enum">
+            <enum name="solid" value="0" />
+            <enum name="regular" value="1" />
+            <enum name="brands" value="2" />
+        </attr>
+    </declare-styleable>
+</resources>

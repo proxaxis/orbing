@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- 曜日ヘッダー -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:orientation="horizontal">
+
+        <TextView style="@style/WeekdayLabel" android:text="日" android:textColor="#D64541" />
+        <TextView style="@style/WeekdayLabel" android:text="月" />
+        <TextView style="@style/WeekdayLabel" android:text="火" />
+        <TextView style="@style/WeekdayLabel" android:text="水" />
+        <TextView style="@style/WeekdayLabel" android:text="木" />
+        <TextView style="@style/WeekdayLabel" android:text="金" />
+        <TextView style="@style/WeekdayLabel" android:text="土" android:textColor="#3B6BD6" />
+    </LinearLayout>
+
+    <!-- 月グリッド (6行 x 7列, Kotlin で充填) -->
+    <LinearLayout
+        android:id="@+id/monthGrid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical" />
+</LinearLayout>

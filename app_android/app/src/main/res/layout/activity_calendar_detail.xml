@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FFFFFF">
+
+    <include layout="@layout/include_screen_header" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- 色 + 名前入力 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <View
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:background="@drawable/bg_event_bar"
+                    android:backgroundTint="#7FCDCD" />
+
+                <EditText
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:text="メインカレンダー"
+                    android:textSize="18sp"
+                    android:textColor="#1B1B1B"
+                    android:background="@null" />
+            </LinearLayout>
+
+            <!-- カラーチップ -->
+            <LinearLayout
+                android:id="@+id/colorChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="16dp" />
+
+            <!-- 設定行 -->
+            <LinearLayout
+                android:id="@+id/detailRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="10dp" />
+
+            <!-- アラートオーバーライド行 -->
+            <LinearLayout
+                android:id="@+id/overrideHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp"
+                android:paddingHorizontal="12dp">
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:textSize="13sp"
+                    app:faIcon="bell" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:text="予定のアラートをオーバーライド"
+                    android:textSize="14sp"
+                    android:textColor="#1B1B1B" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/overrideChevron"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:textSize="13sp"
+                    app:faIcon="chevron-right" />
+            </LinearLayout>
+
+            <!-- 共有メンバー -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="共有中のメンバー 2人"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textColor="#1B1B1B" />
+
+                    <com.veruxen.orbing.app.FAIconView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:textSize="13sp"
+                        app:faIcon="chevron-down" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

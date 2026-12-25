@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- 日付行 (今週/今日の固定表示) -->
+    <LinearLayout
+        android:id="@+id/weekDaysRow"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical" />
+
+    <!-- 時間軸 + イベントブロック (Kotlin で描画) -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <FrameLayout
+            android:id="@+id/weekCanvas"
+            android:layout_width="match_parent"
+            android:layout_height="1440dp" />
+    </ScrollView>
+</LinearLayout>
