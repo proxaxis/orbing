@@ -19,8 +19,8 @@
         <TextView style="@style/WeekdayLabel" android:text="土" android:textColor="#3B6BD6" />
     </LinearLayout>
 
-    <!-- 月グリッド (6行 x 7列, Kotlin で充填) -->
-    <LinearLayout
+    <!-- 月グリッド (6行 x 7列, Kotlin で充填, ドラッグ範囲選択対応) -->
+    <com.veruxen.orbing.app.MonthGrid
         android:id="@+id/monthGrid"
         android:layout_width="match_parent"
         android:layout_height="0dp"

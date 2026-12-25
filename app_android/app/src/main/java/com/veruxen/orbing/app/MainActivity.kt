@@ -25,7 +25,9 @@ class MainActivity : AppCompatActivity() {
     private enum class Mode { MONTH, VERTICAL, WEEK }
     private var mode = Mode.MONTH
     private var paneOpen = false
-    private var selPos: Pair<Int, Int>? = null // 選択中のセル (週, 列)
+    /** 選択中の日付範囲 (グリッドの平坦化インデックス wi*7+col) */
+    private var selRangeIdx: IntRange? = null
+    private var cellViews = mutableMapOf<Pair<Int, Int>, View>()
 
     private val dp get() = resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
@@ -116,11 +118,14 @@ class MainActivity : AppCompatActivity() {
         }
         val inflater = LayoutInflater.from(this)
         binding.viewContainer.removeAllViews()
+        cellViews.clear()
         when (mode) {
             Mode.MONTH -> {
                 val v = inflater.inflate(R.layout.view_month, binding.viewContainer, false)
                 binding.viewContainer.addView(v)
-                buildMonth(v.findViewById(R.id.monthGrid), MockData.monthWeeks)
+                val grid = v.findViewById<MonthGrid>(R.id.monthGrid)
+                buildMonth(grid, MockData.monthWeeks)
+                setupRangeSelect(grid)
             }
             Mode.VERTICAL -> {
                 val v = inflater.inflate(R.layout.view_vertical, binding.viewContainer, false)
@@ -163,8 +168,9 @@ class MainActivity : AppCompatActivity() {
             }
             for ((col, day) in week.withIndex()) {
                 val cell = inflater.inflate(R.layout.cell_day, row, false)
+                cellViews[wi to col] = cell
                 if (day.off) cell.setBackgroundResource(R.drawable.bg_off_cell)
-                else if (day.sel || selPos == (wi to col)) cell.setBackgroundResource(R.drawable.bg_sel_cell)
+                else if (selRangeIdx?.contains(wi * 7 + col) == true) cell.setBackgroundResource(R.drawable.bg_sel_cell)
                 else if (day.today) cell.setBackgroundResource(R.drawable.bg_today_cell)
 
                 val num = cell.findViewById<TextView>(R.id.dayNum)
@@ -193,9 +199,9 @@ class MainActivity : AppCompatActivity() {
                     bars.addView(tv)
                 }
                 cell.setOnClickListener {
-                    selPos = wi to col
+                    selRangeIdx = (wi * 7 + col)..(wi * 7 + col)
                     render()
-                    openPane(day, wi)
+                    openPane(wi * 7 + col, wi * 7 + col)
                 }
                 cell.setOnLongClickListener { showDayContextMenu(); true }
                 row.addView(cell)
@@ -279,9 +285,56 @@ class MainActivity : AppCompatActivity() {
         block(4, 13 * 60, 15 * 60, MockData.TEAL, "顧客打合せ")
     }
 
+    // ---------- 範囲選択 ----------
+
+    private fun setupRangeSelect(grid: MonthGrid) {
+        val rows = MockData.monthWeeks.size
+        grid.cellResolver = { x, y ->
+            if (grid.height == 0 || grid.width == 0) null
+            else {
+                val r = (y / (grid.height / rows.toFloat())).toInt().coerceIn(0, rows - 1)
+                val c = (x / (grid.width / 7f)).toInt().coerceIn(0, 6)
+                r to c
+            }
+        }
+        grid.onRangeUpdate = { s, e -> updateRangeHighlight(s, e) }
+        grid.onRangeSelect = { s, e ->
+            val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
+            val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
+            selRangeIdx = lo..hi
+            updateRangeHighlight(s, e)
+            openPane(lo, hi)
+        }
+    }
+
+    private fun updateRangeHighlight(s: Pair<Int, Int>, e: Pair<Int, Int>) {
+        val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
+        val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
+        cellViews.forEach { (pos, v) ->
+            val day = MockData.monthWeeks[pos.first][pos.second]
+            when {
+                day.off -> v.setBackgroundResource(R.drawable.bg_off_cell)
+                (pos.first * 7 + pos.second) in lo..hi -> v.setBackgroundResource(R.drawable.bg_sel_cell)
+                day.today -> v.setBackgroundResource(R.drawable.bg_today_cell)
+                else -> v.background = null
+            }
+        }
+    }
+
+    /** 平坦化インデックス -> (Day, 年, 月, 曜) */
+    private fun dateOf(idx: Int): Triple<MockData.Day, Int, Int> {
+        val day = MockData.monthWeeks[idx / 7][idx % 7]
+        val (y, m) = when {
+            day.off && idx / 7 == 0 -> 2026 to 11
+            day.off -> 2027 to 1
+            else -> 2026 to 12
+        }
+        return Triple(day, y, m)
+    }
+
     // ---------- 日付ペイン ----------
 
-    private fun openPane(day: MockData.Day, weekIdx: Int) {
+    private fun openPane(loIdx: Int, hiIdx: Int) {
         paneOpen = true
         binding.datePane.visibility = View.VISIBLE
         if (binding.datePane.height < minH) {
@@ -291,15 +344,29 @@ class MainActivity : AppCompatActivity() {
         binding.paneScroll.visibility = View.VISIBLE
         updateFabMargin()
 
-        val (y, m) = when {
-            day.off && weekIdx == 0 -> 2026 to 11
-            day.off -> 2027 to 1
-            else -> 2026 to 12
+        val wdays = "日月火水木金土"
+        val (sDay, sy, sm) = dateOf(loIdx)
+        val (eDay, ey, em) = dateOf(hiIdx)
+
+        val events = if (loIdx == hiIdx && !sDay.off && sDay.num == 25) MockData.paneEvents
+            else (loIdx..hiIdx).flatMap { i ->
+                dateOf(i).first.bars.map { MockData.PaneEvent("終日", "", it.color, it.label, "") }
+            }
+
+        val dateText = if (loIdx == hiIdx) {
+            "${sy}年 ${sm}月 ${sDay.num}日 (${wdays[loIdx % 7]})"
+        } else if (sy == ey && sm == em) {
+            "${sm}月 ${sDay.num}日 (${wdays[loIdx % 7]}) - ${eDay.num}日 (${wdays[hiIdx % 7]})"
+        } else {
+            "${sm}月 ${sDay.num}日 (${wdays[loIdx % 7]}) - ${em}月 ${eDay.num}日 (${wdays[hiIdx % 7]})"
         }
-        val wday = "日月火水木金土"[(selPos?.second ?: 0)]
-        val events = if (!day.off && day.num == 25) MockData.paneEvents
-            else day.bars.map { MockData.PaneEvent("終日", "", it.color, it.label, "") }
-        binding.paneTitle.text = "${y}年 ${m}月 ${day.num}日 ($wday) ${events.size}件"
+        binding.paneTitle.text = android.text.SpannableString("$dateText  ${events.size}件").apply {
+            setSpan(
+                android.text.style.RelativeSizeSpan(0.75f),
+                dateText.length + 2, length,
+                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
 
         val inflater = LayoutInflater.from(this)
         binding.paneCards.removeAllViews()
