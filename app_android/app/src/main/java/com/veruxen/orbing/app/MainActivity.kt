@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private enum class Mode { MONTH, VERTICAL, WEEK }
     private var mode = Mode.MONTH
     private var paneOpen = false
+    private var selPos: Pair<Int, Int>? = null // 選択中のセル (週, 列)
 
     private val dp get() = resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
@@ -147,7 +148,7 @@ class MainActivity : AppCompatActivity() {
     /** 週×7列のセルグリッドを構築する */
     private fun buildMonth(grid: LinearLayout, weeks: List<List<MockData.Day>>, weeksHeight: Boolean = true) {
         val inflater = LayoutInflater.from(this)
-        for (week in weeks) {
+        for ((wi, week) in weeks.withIndex()) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
@@ -163,7 +164,7 @@ class MainActivity : AppCompatActivity() {
             for ((col, day) in week.withIndex()) {
                 val cell = inflater.inflate(R.layout.cell_day, row, false)
                 if (day.off) cell.setBackgroundResource(R.drawable.bg_off_cell)
-                else if (day.sel) cell.setBackgroundResource(R.drawable.bg_sel_cell)
+                else if (day.sel || selPos == (wi to col)) cell.setBackgroundResource(R.drawable.bg_sel_cell)
                 else if (day.today) cell.setBackgroundResource(R.drawable.bg_today_cell)
 
                 val num = cell.findViewById<TextView>(R.id.dayNum)
@@ -191,7 +192,11 @@ class MainActivity : AppCompatActivity() {
                     tv.setOnClickListener { openEventDetail() }
                     bars.addView(tv)
                 }
-                cell.setOnClickListener { openPane() }
+                cell.setOnClickListener {
+                    selPos = wi to col
+                    render()
+                    openPane(day, wi)
+                }
                 cell.setOnLongClickListener { showDayContextMenu(); true }
                 row.addView(cell)
             }
@@ -276,7 +281,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- 日付ペイン ----------
 
-    private fun openPane() {
+    private fun openPane(day: MockData.Day, weekIdx: Int) {
         paneOpen = true
         binding.datePane.visibility = View.VISIBLE
         if (binding.datePane.height < minH) {
@@ -285,10 +290,20 @@ class MainActivity : AppCompatActivity() {
         }
         binding.paneScroll.visibility = View.VISIBLE
         updateFabMargin()
-        binding.paneTitle.text = "2026年 12月 25日 (金) ${MockData.paneEvents.size}件"
+
+        val (y, m) = when {
+            day.off && weekIdx == 0 -> 2026 to 11
+            day.off -> 2027 to 1
+            else -> 2026 to 12
+        }
+        val wday = "日月火水木金土"[(selPos?.second ?: 0)]
+        val events = if (!day.off && day.num == 25) MockData.paneEvents
+            else day.bars.map { MockData.PaneEvent("終日", "", it.color, it.label, "") }
+        binding.paneTitle.text = "${y}年 ${m}月 ${day.num}日 ($wday) ${events.size}件"
+
         val inflater = LayoutInflater.from(this)
         binding.paneCards.removeAllViews()
-        for (e in MockData.paneEvents) {
+        for (e in events) {
             val card = inflater.inflate(R.layout.item_event_card, binding.paneCards, false)
             card.findViewById<TextView>(R.id.cardTime1).text = e.time1
             card.findViewById<TextView>(R.id.cardTime2).text = e.time2
