@@ -198,14 +198,21 @@ class MainActivity : AppCompatActivity() {
             for ((col, day) in week.withIndex()) {
                 val cell = inflater.inflate(R.layout.cell_day, row, false)
                 cellViews[wi to col] = cell
+                val selected = selRangeIdx?.contains(wi * 7 + col) == true
                 if (day.off) cell.setBackgroundResource(R.drawable.bg_off_cell)
-                else if (selRangeIdx?.contains(wi * 7 + col) == true) cell.setBackgroundResource(R.drawable.bg_sel_cell)
+                else if (selected) cell.setBackgroundResource(R.drawable.bg_sel_cell)
                 else if (day.today) cell.setBackgroundResource(R.drawable.bg_today_cell)
 
                 val num = cell.findViewById<TextView>(R.id.dayNum)
                 num.text = day.num.toString()
-                if (col == 0) num.setTextColor(Color.parseColor("#D64541"))
+                if (day.today && selected && !day.off) {
+                    // 今日が選択されたときは日付部分を緑で埋める
+                    num.setBackgroundResource(R.drawable.bg_today_num)
+                    num.setTextColor(Color.WHITE)
+                    num.setPadding(6.dp(), 0, 6.dp(), 0)
+                } else if (col == 0) num.setTextColor(Color.parseColor("#D64541"))
                 else if (col == 6) num.setTextColor(Color.parseColor("#3B6BD6"))
+                else if (day.today) num.setTextColor(Color.parseColor("#3FA45B"))
                 if (day.off) num.alpha = 0.4f
 
                 val bars = cell.findViewById<LinearLayout>(R.id.bars)
@@ -347,7 +354,7 @@ class MainActivity : AppCompatActivity() {
             val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
             val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
             selRangeIdx = lo..hi
-            updateRangeHighlight(s, e)
+            render()
             openPane(lo, hi)
         }
     }
