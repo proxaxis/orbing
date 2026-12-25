@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     /** 選択中の日付範囲 (グリッドの平坦化インデックス wi*7+col) */
     private var selRangeIdx: IntRange? = null
     private var cellViews = mutableMapOf<Pair<Int, Int>, View>()
+    private var cellDownTime = 0L
 
     private val dp get() = resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
@@ -230,6 +231,23 @@ class MainActivity : AppCompatActivity() {
                     selRangeIdx = (wi * 7 + col)..(wi * 7 + col)
                     render()
                     openPane(wi * 7 + col, wi * 7 + col)
+                }
+                // 長押し = メニュー (ただしドラッグ開始で範囲選択に移行するため, 離した時に判定)
+                cell.setOnTouchListener { _, ev ->
+                    when (ev.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            cellDownTime = ev.eventTime
+                            false
+                        }
+                        android.view.MotionEvent.ACTION_UP ->
+                            if (ev.eventTime - cellDownTime > 500) {
+                                selRangeIdx = (wi * 7 + col)..(wi * 7 + col)
+                                render()
+                                showDayContextMenu()
+                                true
+                            } else false
+                        else -> false
+                    }
                 }
                 row.addView(cell)
             }
