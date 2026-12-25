@@ -20,8 +20,8 @@ class MonthGrid @JvmOverloads constructor(
     var cellResolver: ((x: Float, y: Float) -> Pair<Int, Int>?)? = null
     /** ドラッグ中の範囲更新通知 */
     var onRangeUpdate: ((start: Pair<Int, Int>, end: Pair<Int, Int>) -> Unit)? = null
-    /** 指を離した時点の範囲確定通知 */
-    var onRangeSelect: ((start: Pair<Int, Int>, end: Pair<Int, Int>) -> Unit)? = null
+    /** 指を離した時点の範囲確定通知 (x, y = 離した画面座標) */
+    var onRangeSelect: ((start: Pair<Int, Int>, end: Pair<Int, Int>, x: Float, y: Float) -> Unit)? = null
 
     private var downPos: Pair<Int, Int>? = null
     private var downX = 0f
@@ -59,7 +59,7 @@ class MonthGrid @JvmOverloads constructor(
             MotionEvent.ACTION_UP -> {
                 val end = cellResolver?.invoke(ev.x, ev.y) ?: down
                 dragging = false
-                onRangeSelect?.invoke(down, end)
+                onRangeSelect?.invoke(down, end, ev.rawX, ev.rawY)
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {

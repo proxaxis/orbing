@@ -32,6 +32,9 @@ class MainActivity : AppCompatActivity() {
     private var sessionOpen = false
     private var cellViews = mutableMapOf<Pair<Int, Int>, View>()
     private var cellDownTime = 0L
+    private var cellLongPressed = false
+    private val cellLpHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val cellLpRunnable = Runnable { cellLongPressed = true }
 
     private val dp get() = resources.displayMetrics.density
     private fun Int.dp() = (this * dp).toInt()
@@ -312,15 +315,23 @@ class MainActivity : AppCompatActivity() {
                     when (ev.actionMasked) {
                         android.view.MotionEvent.ACTION_DOWN -> {
                             cellDownTime = ev.eventTime
+                            cellLongPressed = false
+                            cellLpHandler.postDelayed(cellLpRunnable, 500)
                             false
                         }
                         android.view.MotionEvent.ACTION_UP ->
-                            if (ev.eventTime - cellDownTime > 500) {
+                            if (cellLongPressed) {
+                                cellLpHandler.removeCallbacks(cellLpRunnable)
                                 selRangeIdx = (wi * 7 + col)..(wi * 7 + col)
                                 render()
                                 showDayContextMenu(ev.rawX, ev.rawY)
                                 true
                             } else false
+                        android.view.MotionEvent.ACTION_CANCEL -> {
+                            // グリッドへのドラッグ横取り: 長押し成立後ならフラグを残す
+                            cellLpHandler.removeCallbacks(cellLpRunnable)
+                            false
+                        }
                         else -> false
                     }
                 }
@@ -418,12 +429,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
         grid.onRangeUpdate = { s, e -> updateRangeHighlight(s, e) }
-        grid.onRangeSelect = { s, e ->
+        grid.onRangeSelect = { s, e, x, y ->
             val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
             val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
             selRangeIdx = lo..hi
             render()
-            openPane(lo, hi)
+            if (cellLongPressed) {
+                // 長押しからのドラッグ → 離した位置にコンテキストメニュー
+                cellLongPressed = false
+                showDayContextMenu(x, y)
+            } else {
+                openPane(lo, hi)
+            }
         }
     }
 
