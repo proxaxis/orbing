@@ -84,24 +84,31 @@
                 app:faIcon="wand-magic-sparkles" />
         </FrameLayout>
 
-        <!-- 日付ペイン (選択日の予定一覧) -->
+        <!-- 日付ペイン (選択日の予定一覧, 上端ドラッグで拡縮) -->
         <LinearLayout
             android:id="@+id/datePane"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="220dp"
             android:layout_gravity="bottom"
             android:orientation="vertical"
             android:background="#FFFFFF"
             android:elevation="4dp"
-            android:paddingBottom="8dp">
+            android:paddingBottom="8dp"
+            android:visibility="gone">
 
-            <TextView
+            <!-- ドラッグハンドル -->
+            <LinearLayout
+                android:id="@+id/paneHandle"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="…"
-                android:textSize="12sp"
-                android:textColor="#8A8F98"
-                android:gravity="center" />
+                android:layout_height="24dp"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:background="@drawable/bg_chip_off" />
+            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -129,12 +136,19 @@
                     app:faIcon="xmark" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/paneCards"
+            <ScrollView
+                android:id="@+id/paneScroll"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="12dp" />
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <LinearLayout
+                    android:id="@+id/paneCards"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="12dp" />
+            </ScrollView>
         </LinearLayout>
 
         <!-- ドロップダウン/コンテキストメニューオーバーレイ -->

@@ -46,8 +46,63 @@ class MainActivity : AppCompatActivity() {
         binding.menuPanel.setOnClickListener { /* swallow */ }
         binding.calListMenu.setOnClickListener { showCalListMenu() }
 
+        setupPaneDrag()
+
         buildNavPane()
         render()
+        updateFabMargin()
+    }
+
+    // ---------- 日付ペインのドラッグ拡縮 ----------
+
+    private var paneDragStartY = 0f
+    private var paneDragStartHeight = 0
+
+    private val collapsedH get() = 84.dp()
+    private val minH get() = 160.dp()
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun setupPaneDrag() {
+        val listener = View.OnTouchListener { _, ev ->
+            val maxH = ((binding.root.height) * 0.85f).toInt()
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    paneDragStartY = ev.rawY
+                    paneDragStartHeight = binding.datePane.height
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val h = (paneDragStartHeight + (paneDragStartY - ev.rawY))
+                        .toInt().coerceIn(collapsedH, maxH)
+                    binding.datePane.layoutParams =
+                        binding.datePane.layoutParams.apply { height = h }
+                    binding.paneScroll.visibility =
+                        if (h < minH) View.GONE else View.VISIBLE
+                    updateFabMargin()
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    // 150dp 未満まで縮めたらタイトルバーだけの最小化状態へ
+                    if (binding.datePane.height < 150.dp()) {
+                        binding.datePane.layoutParams =
+                            binding.datePane.layoutParams.apply { height = collapsedH }
+                        binding.paneScroll.visibility = View.GONE
+                        updateFabMargin()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+        binding.paneHandle.setOnTouchListener(listener)
+        binding.paneTitle.setOnTouchListener(listener)
+    }
+
+    /** FAB を日付ペインの直上に追従させる */
+    private fun updateFabMargin() {
+        val lp = binding.fab.layoutParams as FrameLayout.LayoutParams
+        lp.bottomMargin = if (paneOpen) binding.datePane.height + 12.dp() else 16.dp()
+        binding.fab.layoutParams = lp
     }
 
     // ---------- ビュー切替 ----------
@@ -224,7 +279,13 @@ class MainActivity : AppCompatActivity() {
     private fun openPane() {
         paneOpen = true
         binding.datePane.visibility = View.VISIBLE
-        binding.paneTitle.text = "2026年 12月 25日 (金) 2件"
+        if (binding.datePane.height < minH) {
+            binding.datePane.layoutParams =
+                binding.datePane.layoutParams.apply { height = 220.dp() }
+        }
+        binding.paneScroll.visibility = View.VISIBLE
+        updateFabMargin()
+        binding.paneTitle.text = "2026年 12月 25日 (金) ${MockData.paneEvents.size}件"
         val inflater = LayoutInflater.from(this)
         binding.paneCards.removeAllViews()
         for (e in MockData.paneEvents) {
@@ -242,8 +303,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun closePane() {
-        paneOpen = false
-        binding.datePane.visibility = View.GONE
+        // ✕ = 日付のみの最小化表示 (完全には閉じない)
+        binding.datePane.layoutParams =
+            binding.datePane.layoutParams.apply { height = collapsedH }
+        binding.paneScroll.visibility = View.GONE
+        updateFabMargin()
     }
 
     // ---------- ドロップダウン/コンテキストメニュー ----------

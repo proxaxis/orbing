@@ -68,6 +68,9 @@ object MockData {
     val paneEvents = listOf(
         PaneEvent("終日", "", GREEN, "クリスマス", "祭日を非表示にするには、Google カ…"),
         PaneEvent("15:00", "17:00", BROWN, "オフィスクリーニング・大掃除", "フロア大掃除・書類整理・ゴミ廃棄"),
+        PaneEvent("18:00", "19:00", TEAL, "う", ""),
+        PaneEvent("19:30", "20:30", PINK, "🍰 proxa", ""),
+        PaneEvent("21:00", "22:00", BROWN, "年末タスク棚卸し", "来年の計画メモ"),
     )
 
     val candidates = listOf(
