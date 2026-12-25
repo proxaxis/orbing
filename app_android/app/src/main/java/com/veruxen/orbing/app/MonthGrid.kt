@@ -22,12 +22,25 @@ class MonthGrid @JvmOverloads constructor(
     var onRangeUpdate: ((start: Pair<Int, Int>, end: Pair<Int, Int>) -> Unit)? = null
     /** 指を離した時点の範囲確定通知 (x, y = 離した画面座標) */
     var onRangeSelect: ((start: Pair<Int, Int>, end: Pair<Int, Int>, x: Float, y: Float) -> Unit)? = null
+    /** 水平スワイプ確定時の月移動通知 (dir: +1=次月, -1=前月) */
+    var onSwipe: ((dir: Int) -> Unit)? = null
+    /** 範囲ドラッグが水平スワイプに切り替わったときのハイライト解除通知 */
+    var onRangeCancel: (() -> Unit)? = null
 
     private var downPos: Pair<Int, Int>? = null
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var horizontal = false
+    private var cancelSent = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+
+    /** 水平方向が優位かつ幅の3割を超えたら月移動スワイプとみなす */
+    private fun isHorizontalSwipe(ev: MotionEvent): Boolean {
+        val dx = ev.x - downX
+        val dy = ev.y - downY
+        return kotlin.math.abs(dx) > width * 0.30f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2f
+    }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
@@ -36,6 +49,8 @@ class MonthGrid @JvmOverloads constructor(
                 downY = ev.y
                 downPos = cellResolver?.invoke(ev.x, ev.y)
                 dragging = false
+                horizontal = false
+                cancelSent = false
             }
             MotionEvent.ACTION_MOVE -> {
                 if (downPos != null && !dragging &&
@@ -53,17 +68,35 @@ class MonthGrid @JvmOverloads constructor(
         val down = downPos ?: return false
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                cellResolver?.invoke(ev.x, ev.y)?.let { onRangeUpdate?.invoke(down, it) }
+                if (!horizontal && isHorizontalSwipe(ev)) {
+                    horizontal = true
+                    if (!cancelSent) {
+                        cancelSent = true
+                        onRangeCancel?.invoke()
+                    }
+                }
+                if (!horizontal) {
+                    cellResolver?.invoke(ev.x, ev.y)?.let { onRangeUpdate?.invoke(down, it) }
+                }
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val end = cellResolver?.invoke(ev.x, ev.y) ?: down
+                if (horizontal || isHorizontalSwipe(ev)) {
+                    val dx = ev.x - downX
+                    onSwipe?.invoke(if (dx < 0) 1 else -1)
+                } else {
+                    val end = cellResolver?.invoke(ev.x, ev.y) ?: down
+                    onRangeSelect?.invoke(down, end, ev.rawX, ev.rawY)
+                }
                 dragging = false
-                onRangeSelect?.invoke(down, end, ev.rawX, ev.rawY)
+                horizontal = false
+                cancelSent = false
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 dragging = false
+                horizontal = false
+                cancelSent = false
                 return true
             }
         }

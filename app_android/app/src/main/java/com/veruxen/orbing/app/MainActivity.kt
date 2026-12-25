@@ -30,6 +30,10 @@ class MainActivity : AppCompatActivity() {
     private var selRangeIdx: IntRange? = null
     private var calListOpen = true
     private var sessionOpen = false
+    /** 表示中の年月とその週セル列 */
+    private var curYear = 2026
+    private var curMonth = 12
+    private val weeks get() = MockData.weeksOf(curYear, curMonth)
     private var cellViews = mutableMapOf<Pair<Int, Int>, View>()
     private var cellDownTime = 0L
     private var cellLongPressed = false
@@ -196,7 +200,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun todayIdx(): Int {
-        MockData.monthWeeks.forEachIndexed { wi, week ->
+        weeks.forEachIndexed { wi, week ->
             week.forEachIndexed { col, day -> if (day.today) return wi * 7 + col }
         }
         return 0
@@ -207,8 +211,8 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         when (mode) {
             Mode.MONTH, Mode.VERTICAL -> {
-                binding.toolbarTitle.text = "12月"
-                binding.toolbarYear.text = "2026年"
+                binding.toolbarTitle.text = "${curMonth}月"
+                binding.toolbarYear.text = "${curYear}年"
                 binding.toolbarYear.visibility = View.VISIBLE
             }
             Mode.WEEK -> {
@@ -224,7 +228,7 @@ class MainActivity : AppCompatActivity() {
                 val v = inflater.inflate(R.layout.view_month, binding.viewContainer, false)
                 binding.viewContainer.addView(v)
                 val grid = v.findViewById<MonthGrid>(R.id.monthGrid)
-                buildMonth(grid, MockData.monthWeeks)
+                buildMonth(grid, weeks)
                 setupRangeSelect(grid)
             }
             Mode.VERTICAL -> {
@@ -232,14 +236,17 @@ class MainActivity : AppCompatActivity() {
                 binding.viewContainer.addView(v)
                 val grid = v.findViewById<LinearLayout>(R.id.verticalGrid)
                 repeat(3) { i ->
-                    buildMonth(grid, MockData.monthWeeks, weeksHeight = false)
+                    var y = curYear
+                    var m = curMonth + i
+                    if (m > 12) { y += (m - 1) / 12; m = (m - 1) % 12 + 1 }
                     val label = TextView(this).apply {
-                        text = "2027年 ${i + 1}月"
+                        text = "${y}年 ${m}月"
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                         setTextColor(Color.parseColor("#8A8F98"))
                         setPadding(4.dp(), 10.dp(), 0, 4.dp())
                     }
                     grid.addView(label)
+                    buildMonth(grid, MockData.weeksOf(y, m), weeksHeight = false)
                 }
             }
             Mode.WEEK -> {
@@ -419,7 +426,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- 範囲選択 ----------
 
     private fun setupRangeSelect(grid: MonthGrid) {
-        val rows = MockData.monthWeeks.size
+        val rows = weeks.size
         grid.cellResolver = { x, y ->
             if (grid.height == 0 || grid.width == 0) null
             else {
@@ -429,6 +436,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         grid.onRangeUpdate = { s, e -> updateRangeHighlight(s, e) }
+        grid.onRangeCancel = { clearHighlight() }
+        grid.onSwipe = { dir -> shiftMonth(dir) }
         grid.onRangeSelect = { s, e, x, y ->
             val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
             val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
@@ -444,11 +453,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var lastShiftAt = 0L
+
+    /** グリッドの左右スワイプで月を前後に移動する */
+    private fun shiftMonth(dir: Int) {
+        // 同一ジェスチャーの二重発火対策
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastShiftAt < 300) return
+        lastShiftAt = now
+        var m = curMonth + dir
+        if (m > 12) { curYear += (m - 1) / 12; m = (m - 1) % 12 + 1 }
+        else if (m < 1) { curYear += (m - 12) / 12; m = 12 + (m - 1) % 12 }
+        curMonth = m
+        selRangeIdx = null
+        render()
+    }
+
     private fun updateRangeHighlight(s: Pair<Int, Int>, e: Pair<Int, Int>) {
         val lo = minOf(s.first * 7 + s.second, e.first * 7 + e.second)
         val hi = maxOf(s.first * 7 + s.second, e.first * 7 + e.second)
         cellViews.forEach { (pos, v) ->
-            val day = MockData.monthWeeks[pos.first][pos.second]
+            val day = weeks[pos.first][pos.second]
             when {
                 day.off -> v.setBackgroundResource(R.drawable.bg_off_cell)
                 (pos.first * 7 + pos.second) in lo..hi -> v.setBackgroundResource(R.drawable.bg_sel_cell)
@@ -458,13 +483,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 平坦化インデックス -> (Day, 年, 月, 曜) */
+    /** 範囲ドラッグ中のハイライトを解除する (月移動スワイプに移行したとき) */
+    private fun clearHighlight() {
+        cellViews.forEach { (pos, v) ->
+            val day = weeks[pos.first][pos.second]
+            when {
+                day.off -> v.setBackgroundResource(R.drawable.bg_off_cell)
+                selRangeIdx?.contains(pos.first * 7 + pos.second) == true ->
+                    v.setBackgroundResource(R.drawable.bg_sel_cell)
+                day.today -> v.setBackgroundResource(R.drawable.bg_today_cell)
+                else -> v.background = null
+            }
+        }
+    }
+
+    /** 平坦化インデックス -> (Day, 年, 月) */
     private fun dateOf(idx: Int): Triple<MockData.Day, Int, Int> {
-        val day = MockData.monthWeeks[idx / 7][idx % 7]
+        val day = weeks[idx / 7][idx % 7]
+        val (py, pm) = if (curMonth == 1) curYear - 1 to 12 else curYear to curMonth - 1
+        val (ny, nm) = if (curMonth == 12) curYear + 1 to 1 else curYear to curMonth + 1
         val (y, m) = when {
-            day.off && idx / 7 == 0 -> 2026 to 11
-            day.off -> 2027 to 1
-            else -> 2026 to 12
+            day.off && idx / 7 == 0 -> py to pm
+            day.off -> ny to nm
+            else -> curYear to curMonth
         }
         return Triple(day, y, m)
     }
@@ -487,7 +528,7 @@ class MainActivity : AppCompatActivity() {
         val (sDay, sy, sm) = dateOf(loIdx)
         val (eDay, ey, em) = dateOf(hiIdx)
 
-        val events = if (loIdx == hiIdx && !sDay.off && sDay.num == 25) MockData.paneEvents
+        val events = if (loIdx == hiIdx && !sDay.off && Triple(sy, sm, sDay.num) == MockData.MOCK_TODAY) MockData.paneEvents
             else (loIdx..hiIdx).flatMap { i ->
                 dateOf(i).first.bars.map { MockData.PaneEvent("終日", "", it.color, it.label, "") }
             }
