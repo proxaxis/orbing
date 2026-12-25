@@ -309,7 +309,6 @@ class MainActivity : AppCompatActivity() {
                             LinearLayout.LayoutParams.WRAP_CONTENT
                         ).apply { setMargins(0, 1.dp(), 2.dp(), 0) }
                     }
-                    tv.setOnClickListener { openEventDetail() }
                     bars.addView(tv)
                 }
                 cell.setOnClickListener {
