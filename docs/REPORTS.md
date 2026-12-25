@@ -98,3 +98,5 @@ YYYY-MM-DD | <commit> | 概要
 ## 2026-12-17 (e381ddd) アジェンダウィジェット強化と versionCode 5. 空日は次の予定表示・予定タップで詳細・日付タップでホーム・‹›で前後日. versionName 1.0 vc5 の AAB を作成
 ## 2026-12-22 (5ae0ee8) 2x2 アジェンダウィジェットを追加. Penpot 2x2 デザイン準拠のコンパクト版で, ヘッダ左右の透明タップゾーンで前後日移動 (RemoteViews はスワイプ不可のためタップ方式). プロバイダを小型レイアウト対応にリファクタ
 ## 2026-12-22 (9c79328) PR 用の Linux CI (ci.yml) を追加. client/app 変更時に lint:check と npm test を ubuntu で実行. macOS ビルドはコスト節約で含めず
+
+## 2026-12-25 (9704d26) app_android: ネイティブ Kotlin 版の雛形と全画面 UI 試作を追加. XML レイアウト + ViewBinding 構成, FontAwesome OTF 組込の FAIconView, 月/縦/週ビューと全画面をモックデータで実装し実機検証済
