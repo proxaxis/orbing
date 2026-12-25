@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private enum class Mode { MONTH, VERTICAL, WEEK }
     private var mode = Mode.MONTH
     private var paneOpen = false
+    private var quickOpen = false
     /** 選択中の日付範囲 (グリッドの平坦化インデックス wi*7+col) */
     private var selRangeIdx: IntRange? = null
     private var calListOpen = true
@@ -45,9 +46,8 @@ class MainActivity : AppCompatActivity() {
         }
         binding.menuButton.setOnClickListener { showViewMenu() }
         binding.paneClose.setOnClickListener { closePane() }
-        binding.fab.setOnClickListener {
-            startActivity(Intent(this, QuickAddActivity::class.java))
-        }
+        binding.fab.setOnClickListener { openQuickPane() }
+        binding.quickClose.setOnClickListener { closeQuickPane() }
         binding.menuOverlay.setOnClickListener { hideMenu() }
         binding.menuPanel.setOnClickListener { /* swallow */ }
         binding.calListMenu.setOnClickListener { showCalListMenu() }
@@ -83,59 +83,102 @@ class MainActivity : AppCompatActivity() {
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun setupPaneDrag() {
+        attachPaneDrag(binding.datePane, binding.paneHandle, binding.paneTitle,
+            binding.paneScroll, paneLongPress)
+        attachPaneDrag(binding.quickPane, binding.quickHandle, binding.quickTitle,
+            binding.quickBody, null)
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun attachPaneDrag(
+        pane: View, handle: View, title: View, body: View,
+        longPress: Runnable?,
+    ) {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val listener = View.OnTouchListener { _, ev ->
             val maxH = ((binding.root.height) * 0.85f).toInt()
             when (ev.action) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     paneDragStartY = ev.rawY
-                    paneDragStartHeight = binding.datePane.height
+                    paneDragStartHeight = pane.height
                     paneMoved = false
                     // 長押し = 選択日のコンテキストメニュー (セル側は範囲選択専用)
-                    handler.postDelayed(paneLongPress, 550)
+                    longPress?.let { handler.postDelayed(it, 550) }
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     if (kotlin.math.abs(ev.rawY - paneDragStartY) > 8) {
                         paneMoved = true
-                        handler.removeCallbacks(paneLongPress)
+                        longPress?.let { handler.removeCallbacks(it) }
                     }
                     val h = (paneDragStartHeight + (paneDragStartY - ev.rawY))
                         .toInt().coerceIn(collapsedH, maxH)
-                    binding.datePane.layoutParams =
-                        binding.datePane.layoutParams.apply { height = h }
-                    binding.paneScroll.visibility =
+                    pane.layoutParams =
+                        pane.layoutParams.apply { height = h }
+                    body.visibility =
                         if (h < minH) View.GONE else View.VISIBLE
                     updateFabMargin()
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
-                    handler.removeCallbacks(paneLongPress)
+                    longPress?.let { handler.removeCallbacks(it) }
                     // 150dp 未満まで縮めたらタイトルバーだけの最小化状態へ
-                    if (binding.datePane.height < 150.dp()) {
-                        binding.datePane.layoutParams =
-                            binding.datePane.layoutParams.apply { height = collapsedH }
-                        binding.paneScroll.visibility = View.GONE
+                    if (pane.height < 150.dp()) {
+                        pane.layoutParams =
+                            pane.layoutParams.apply { height = collapsedH }
+                        body.visibility = View.GONE
                         updateFabMargin()
                     }
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(paneLongPress)
+                    longPress?.let { handler.removeCallbacks(it) }
                     true
                 }
                 else -> false
             }
         }
-        binding.paneHandle.setOnTouchListener(listener)
-        binding.paneTitle.setOnTouchListener(listener)
+        handle.setOnTouchListener(listener)
+        title.setOnTouchListener(listener)
     }
 
     /** FAB を日付ペインの直上に追従させる */
     private fun updateFabMargin() {
         val lp = binding.fab.layoutParams as FrameLayout.LayoutParams
-        lp.bottomMargin = if (paneOpen) binding.datePane.height + 12.dp() else 16.dp()
+        lp.bottomMargin = when {
+            quickOpen -> binding.quickPane.height + 12.dp()
+            paneOpen -> binding.datePane.height + 12.dp()
+            else -> 16.dp()
+        }
         binding.fab.layoutParams = lp
+    }
+
+    // ---------- 自然言語登録ペイン ----------
+
+    private fun openQuickPane() {
+        quickOpen = true
+        binding.datePane.visibility = View.GONE
+        binding.quickPane.visibility = View.VISIBLE
+        if (binding.quickPane.height < minH) {
+            binding.quickPane.layoutParams =
+                binding.quickPane.layoutParams.apply { height = 200.dp() }
+        }
+        binding.quickBody.visibility = View.VISIBLE
+        updateFabMargin()
+        binding.quickInput.post {
+            binding.quickInput.requestFocus()
+            val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            imm?.showSoftInput(binding.quickInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun closeQuickPane() {
+        val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(binding.quickInput.windowToken, 0)
+        quickOpen = false
+        binding.quickPane.visibility = View.GONE
+        if (paneOpen) binding.datePane.visibility = View.VISIBLE
+        updateFabMargin()
     }
 
     // ---------- ビュー切替 ----------
@@ -395,6 +438,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun openPane(loIdx: Int, hiIdx: Int) {
         paneOpen = true
+        quickOpen = false
+        binding.quickPane.visibility = View.GONE
         binding.datePane.visibility = View.VISIBLE
         if (binding.datePane.height < minH) {
             binding.datePane.layoutParams =
@@ -495,9 +540,7 @@ class MainActivity : AppCompatActivity() {
                 MenuItem("magnifying-glass", "イベント検索") {
                     startActivity(Intent(this, EventSearchActivity::class.java))
                 },
-                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
-                    startActivity(Intent(this, QuickAddActivity::class.java))
-                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") { openQuickPane() },
                 MenuItem("arrows-up-down", "縦スクロール表示にする") { mode = Mode.VERTICAL; render() },
                 MenuItem("bars-staggered", "TL表示にする") { mode = Mode.WEEK; render() },
                 MenuItem("gear", "個人設定") {
@@ -509,9 +552,7 @@ class MainActivity : AppCompatActivity() {
                 MenuItem("magnifying-glass", "イベント検索") {
                     startActivity(Intent(this, EventSearchActivity::class.java))
                 },
-                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
-                    startActivity(Intent(this, QuickAddActivity::class.java))
-                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") { openQuickPane() },
                 MenuItem("bars-staggered", "TL表示にする") { mode = Mode.WEEK; render() },
                 MenuItem("gear", "個人設定") {
                     startActivity(Intent(this, ConfigActivity::class.java))
@@ -523,9 +564,7 @@ class MainActivity : AppCompatActivity() {
                 MenuItem("magnifying-glass", "イベント検索") {
                     startActivity(Intent(this, EventSearchActivity::class.java))
                 },
-                MenuItem("wand-magic-sparkles", "自然言語で予定登録") {
-                    startActivity(Intent(this, QuickAddActivity::class.java))
-                },
+                MenuItem("wand-magic-sparkles", "自然言語で予定登録") { openQuickPane() },
                 MenuItem("gear", "個人設定") {
                     startActivity(Intent(this, ConfigActivity::class.java))
                 },

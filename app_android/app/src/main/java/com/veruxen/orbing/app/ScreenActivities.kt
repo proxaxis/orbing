@@ -37,14 +37,6 @@ class EventSearchActivity : AppCompatActivity() {
     }
 }
 
-class QuickAddActivity : AppCompatActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_quickadd)
-        bindScreen("自然言語で予定登録")
-    }
-}
-
 class CalendarDetailActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

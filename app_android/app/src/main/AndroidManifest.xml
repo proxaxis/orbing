@@ -24,7 +24,6 @@
         <activity android:name=".EventFormActivity" android:exported="false" />
         <activity android:name=".TemplateListActivity" android:exported="false" />
         <activity android:name=".EventSearchActivity" android:exported="false" />
-        <activity android:name=".QuickAddActivity" android:exported="false" />
         <activity android:name=".CalendarDetailActivity" android:exported="false" />
         <activity android:name=".SharingConfigActivity" android:exported="false" />
         <activity android:name=".ShareManageActivity" android:exported="false" />

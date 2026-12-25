@@ -167,6 +167,118 @@
             </ScrollView>
         </LinearLayout>
 
+        <!-- 自然言語登録ペイン (下から出るペイン, 上端ドラッグで拡縮) -->
+        <LinearLayout
+            android:id="@+id/quickPane"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:background="#FFFFFF"
+            android:elevation="5dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/quickHandle"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <View
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:background="@drawable/bg_chip_off" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp">
+
+                <TextView
+                    android:id="@+id/quickTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:text="自然言語で登録"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#1B1B1B"
+                    android:gravity="center" />
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/quickClose"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="8dp"
+                    android:textSize="14sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:faIcon="xmark" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/quickBody"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="日時と予定を文章で入力することができます"
+                    android:textSize="12sp"
+                    android:textColor="#8A8F98" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <EditText
+                        android:id="@+id/quickInput"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:hint="明日の15時に歯医者"
+                        android:textSize="15sp"
+                        android:paddingHorizontal="12dp"
+                        android:background="@drawable/bg_chip_off" />
+
+                    <LinearLayout
+                        android:id="@+id/quickSubmit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:orientation="horizontal"
+                        android:gravity="center"
+                        android:layout_marginStart="8dp"
+                        android:paddingHorizontal="14dp"
+                        android:background="@drawable/bg_button_primary">
+
+                        <com.veruxen.orbing.app.FAIconView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:textSize="12sp"
+                            android:textColor="#FFFFFF"
+                            app:faIcon="wand-magic-sparkles" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="登録"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="#FFFFFF" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- ドロップダウン/コンテキストメニューオーバーレイ -->
         <FrameLayout
             android:id="@+id/menuOverlay"
