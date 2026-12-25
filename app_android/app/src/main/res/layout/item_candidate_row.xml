@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_marginTop="6dp">
+
+    <com.veruxen.orbing.app.FAIconView
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:textSize="13sp"
+        android:textColor="#EF5350"
+        app:faIcon="calendar" />
+
+    <EditText
+        android:id="@+id/candStart"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:hint="YYYY MM DD"
+        android:inputType="number"
+        android:padding="8dp"
+        android:textSize="12sp"
+        android:background="@drawable/bg_field" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="3dp"
+        android:text="〜"
+        android:textSize="12sp"
+        android:textColor="#8A8F98" />
+
+    <EditText
+        android:id="@+id/candEnd"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:hint="YYYY MM DD"
+        android:inputType="number"
+        android:padding="8dp"
+        android:textSize="12sp"
+        android:background="@drawable/bg_field" />
+
+    <com.veruxen.orbing.app.FAIconView
+        android:id="@+id/candRemove"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:textSize="13sp"
+        android:textColor="#8A8F98"
+        app:faIcon="trash" />
+</LinearLayout>

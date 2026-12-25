@@ -11,6 +11,40 @@
         <item name="android:gravity">center</item>
     </style>
 
+    <style name="FormLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">#8A8F98</item>
+    </style>
+
+    <style name="FormAddButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:background">@drawable/bg_field_border</item>
+        <item name="android:paddingHorizontal">10dp</item>
+    </style>
+
+    <style name="FormAddButtonText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">#1B1B1B</item>
+    </style>
+
+    <style name="FormDetailField">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:layout_marginTop">6dp</item>
+    </style>
+
     <style name="FieldLabel">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
