@@ -27,6 +27,8 @@ class MainActivity : AppCompatActivity() {
     private var paneOpen = false
     /** 選択中の日付範囲 (グリッドの平坦化インデックス wi*7+col) */
     private var selRangeIdx: IntRange? = null
+    private var calListOpen = true
+    private var sessionOpen = false
     private var cellViews = mutableMapOf<Pair<Int, Int>, View>()
     private var cellDownTime = 0L
 
@@ -49,6 +51,17 @@ class MainActivity : AppCompatActivity() {
         binding.menuOverlay.setOnClickListener { hideMenu() }
         binding.menuPanel.setOnClickListener { /* swallow */ }
         binding.calListMenu.setOnClickListener { showCalListMenu() }
+        binding.sessionMenu.setOnClickListener { showSessionMenu() }
+        binding.calListHeader.setOnClickListener {
+            calListOpen = !calListOpen
+            binding.calListRows.visibility = if (calListOpen) View.VISIBLE else View.GONE
+            binding.calListChevron.setIcon(if (calListOpen) "chevron-up" else "chevron-right")
+        }
+        binding.sessionHeader.setOnClickListener {
+            sessionOpen = !sessionOpen
+            binding.sessionBody.visibility = if (sessionOpen) View.VISIBLE else View.GONE
+            binding.sessionChevron.setIcon(if (sessionOpen) "chevron-up" else "chevron-right")
+        }
 
         setupPaneDrag()
 
@@ -133,12 +146,6 @@ class MainActivity : AppCompatActivity() {
                 binding.toolbarTitle.text = "12月"
                 binding.toolbarYear.text = "2026年"
                 binding.toolbarYear.visibility = View.VISIBLE
-                binding.toolbarTitle.post {
-                    // "12月" を中央に, 年はその右に小さく
-                    val mw = binding.toolbarTitle.paint.measureText("12月")
-                    val yw = binding.toolbarYear.paint.measureText("2026年")
-                    binding.toolbarYear.translationX = (mw + yw) / 2 + 6.dp()
-                }
             }
             Mode.WEEK -> {
                 binding.toolbarTitle.text = "12/21 - 12/27"
@@ -556,9 +563,22 @@ class MainActivity : AppCompatActivity() {
             MenuItem("plus", "カレンダーを作成") {
                 startActivity(Intent(this, CalendarCreatorActivity::class.java))
             },
-            MenuItem("magnifying-glass", "他のカレンダーを追加") {
+            MenuItem("cloud-arrow-down", "他のカレンダーを追加") {
                 startActivity(Intent(this, CalendarAdderActivity::class.java))
             },
+            MenuItem("eye", "全てを表示") { setAllCalendars(true) },
+            MenuItem("eye-slash", "全てを非表示") { setAllCalendars(false) },
+        ), x = 20f * dp)
+    }
+
+    private fun setAllCalendars(visible: Boolean) {
+        MockData.calendars.forEach { it.checked = visible }
+        buildNavPane()
+    }
+
+    private fun showSessionMenu() {
+        showMenu(listOf(
+            MenuItem("trash", "全て削除") {},
         ), x = 20f * dp)
     }
 

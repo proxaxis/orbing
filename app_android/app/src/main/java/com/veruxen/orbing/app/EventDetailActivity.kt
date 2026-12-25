@@ -19,7 +19,7 @@ class EventDetailActivity : AppCompatActivity() {
         findViewById<View>(R.id.closeButton).setOnClickListener { finish() }
 
         // 編集アクションをヘッダー右に配置
-        val action = findViewById<android.widget.FrameLayout>(R.id.headerAction)
+        val action = findViewById<android.view.ViewGroup>(R.id.headerAction)
         val edit = LayoutInflater.from(this).inflate(R.layout.view_fa_icon, action, false)
         (edit as FAIconView).apply {
             setIcon("pencil")

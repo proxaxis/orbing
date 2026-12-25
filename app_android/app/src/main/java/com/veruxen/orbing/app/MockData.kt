@@ -5,7 +5,7 @@ import android.graphics.Color
 /** UI 試作用の固定データ. ロジック接続まではここから表示データを供給する. */
 object MockData {
 
-    data class Cal(val name: String, val color: Int, val checked: Boolean, val shared: Boolean)
+    data class Cal(val name: String, val color: Int, var checked: Boolean, val shared: Boolean)
     data class Bar(val label: String, val color: Int, val eventId: String = "")
     data class Day(val num: Int, val off: Boolean, val today: Boolean, val sel: Boolean, val bars: List<Bar>)
     data class PaneEvent(val time1: String, val time2: String, val color: Int, val title: String, val sub: String)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 共通ヘッダー: ✕ + 中央タイトル + 右アクションスロット -->
+<!-- 共通ヘッダー: 左タイトル + アクションスロット + 右 ✕ -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -8,6 +8,23 @@
     android:gravity="center_vertical"
     android:paddingHorizontal="8dp">
 
+    <TextView
+        android:id="@+id/screenTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingStart="8dp"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:textColor="#1B1B1B"
+        android:gravity="start|center_vertical" />
+
+    <LinearLayout
+        android:id="@+id/headerAction"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:orientation="horizontal" />
+
     <com.veruxen.orbing.app.FAIconView
         android:id="@+id/closeButton"
         android:layout_width="44dp"
@@ -15,19 +32,4 @@
         android:textSize="18sp"
         android:background="?attr/selectableItemBackgroundBorderless"
         app:faIcon="xmark" />
-
-    <TextView
-        android:id="@+id/screenTitle"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="#1B1B1B"
-        android:gravity="center" />
-
-    <FrameLayout
-        android:id="@+id/headerAction"
-        android:layout_width="44dp"
-        android:layout_height="44dp" />
 </LinearLayout>
