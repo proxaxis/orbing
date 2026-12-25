@@ -177,8 +177,18 @@ class MainActivity : AppCompatActivity() {
         imm?.hideSoftInputFromWindow(binding.quickInput.windowToken, 0)
         quickOpen = false
         binding.quickPane.visibility = View.GONE
-        if (paneOpen) binding.datePane.visibility = View.VISIBLE
-        updateFabMargin()
+        // 閉じたら予定一覧 (日付ペイン) に戻る — 選択日, なければ今日を表示
+        val range = selRangeIdx ?: todayIdx().let { it..it }
+        selRangeIdx = range
+        render()
+        openPane(range.first, range.last)
+    }
+
+    private fun todayIdx(): Int {
+        MockData.monthWeeks.forEachIndexed { wi, week ->
+            week.forEachIndexed { col, day -> if (day.today) return wi * 7 + col }
+        }
+        return 0
     }
 
     // ---------- ビュー切替 ----------
