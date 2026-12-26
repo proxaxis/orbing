@@ -85,8 +85,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 日付ペイン ----------
 
+    /** 日付選択時はタイトルだけの最小化ペインを出す. 高さは自動では上げない */
     fun openPaneForSelection() {
-        _ui.update { it.copy(paneOpen = true, quickOpen = false, paneH = maxOf(it.paneH, 220)) }
+        _ui.update { it.copy(paneOpen = true, quickOpen = false) }
     }
 
     fun setPaneH(h: Int, maxH: Int) {
@@ -125,7 +126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun closeQuick() {
         _ui.update { st ->
             val range = st.sel ?: todayIdx().let { it..it }
-            st.copy(quickOpen = false, sel = range, paneOpen = true, paneH = maxOf(st.paneH, 220))
+            st.copy(quickOpen = false, sel = range, paneOpen = true)
         }
     }
 
