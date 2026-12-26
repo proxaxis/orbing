@@ -446,41 +446,37 @@ private fun DayCell(
                 }
             }
         }
-        // バー領域: 残りのセル高さを最大表示数で等分してちょうど満杯にする.
-        // セル自体の最小高は月ビュー側が保証するので最小ピッチは割らない
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp)) {
-            val barH = maxHeight / maxBars
-            Column(Modifier.fillMaxWidth()) {
-                day.bars.take(maxBars).forEach { bar ->
-                    // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
-                    val shape = when {
-                        bar.contL && bar.contR -> RectangleShape
-                        bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
-                        bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
-                        else -> RoundedCornerShape(2.dp)
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                top = 0.5.dp,
-                                start = if (bar.contL) 0.dp else 3.dp,
-                                end = if (bar.contR) 0.dp else 2.dp,
-                            )
-                            .height(barH - 0.5.dp)
-                            .background(Color(bar.color), shape)
-                            .padding(horizontal = 3.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(
-                            text = bar.label,
-                            fontSize = 8.sp,
-                            lineHeight = 9.sp,
-                            // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
-                            color = if (bar.showLabel) Color.White else Color.Transparent,
-                            maxLines = 1,
+        // バー領域: バー高は常に固定. セルが引き延ばされても余剰はバー下に残る
+        Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+            day.bars.take(maxBars).forEach { bar ->
+                // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
+                val shape = when {
+                    bar.contL && bar.contR -> RectangleShape
+                    bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
+                    bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
+                    else -> RoundedCornerShape(2.dp)
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = 0.5.dp,
+                            start = if (bar.contL) 0.dp else 3.dp,
+                            end = if (bar.contR) 0.dp else 2.dp,
                         )
-                    }
+                        .height(BAR_PITCH - 0.5.dp)
+                        .background(Color(bar.color), shape)
+                        .padding(horizontal = 3.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = bar.label,
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
+                        color = if (bar.showLabel) Color.White else Color.Transparent,
+                        maxLines = 1,
+                    )
                 }
             }
         }
