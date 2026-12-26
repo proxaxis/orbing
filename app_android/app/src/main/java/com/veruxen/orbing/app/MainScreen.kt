@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -399,9 +400,9 @@ private fun DayCell(
         modifier
             .fillMaxHeight()
             .then(bgMod)
-            .padding(start = 3.dp, top = 2.dp),
+            .padding(top = 2.dp),
     ) {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(start = 3.dp)) {
             val todaySelected = day.today && selected && !day.off
             Text(
                 text = day.num.toString(),
@@ -435,6 +436,13 @@ private fun DayCell(
         }
         Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
             day.bars.take(3).forEach { bar ->
+                // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
+                val shape = when {
+                    bar.contL && bar.contR -> RectangleShape
+                    bar.contL -> RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)
+                    bar.contR -> RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
+                    else -> RoundedCornerShape(3.dp)
+                }
                 Text(
                     text = bar.label,
                     fontSize = 9.sp,
@@ -442,8 +450,12 @@ private fun DayCell(
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 1.dp, end = 2.dp)
-                        .background(Color(bar.color), RoundedCornerShape(3.dp))
+                        .padding(
+                            top = 1.dp,
+                            start = if (bar.contL) 0.dp else 3.dp,
+                            end = if (bar.contR) 0.dp else 2.dp,
+                        )
+                        .background(Color(bar.color), shape)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }

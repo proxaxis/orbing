@@ -14,7 +14,11 @@ object MockData {
   data class Bar(
     val label: String,
     val color: Int,
-    val eventId: String = "",
+    /** 前日・翌日にも同じイベントが続く (バーをセル端まで繋げる) */
+    val contL: Boolean = false,
+    val contR: Boolean = false,
+    /** 生成元イベントの番号 (週内でレーンを揃えるため). 手書きバーは -1 */
+    val eventIdx: Int = -1,
   )
 
   data class Day(
@@ -135,12 +139,14 @@ object MockData {
       }
     }
     // イベントは期間中の各日にバーを展開する (複数日イベントがグリッドにも帯で出る)
-    events.forEach { e ->
+    events.forEachIndexed { ei, e ->
       var d = e.start
       while (cmpDay(d, e.end) <= 0) {
         val list = m.getOrPut(d) { mutableListOf() }
         // 省略ラベルのバーが同じイベントを指していれば重複させない
-        if (list.none { b -> e.title.startsWith(b.label) }) list += Bar(e.title, e.color)
+        if (list.none { b -> e.title.startsWith(b.label) }) {
+          list += Bar(e.title, e.color, contL = cmpDay(d, e.start) > 0, contR = cmpDay(d, e.end) < 0, eventIdx = ei)
+        }
         d = addDays(d, 1)
       }
     }
@@ -181,7 +187,29 @@ object MockData {
       cells.add(Day(nd, off = true, today = false, sel = false, bars = barMap[Triple(ny, nm, nd)] ?: emptyList()))
       nd++
     }
-    return cells.chunked(7)
+    // 複数日イベントが週内で同じレーンに並ぶよう, 各行のバーを詰め直す
+    // (複数日バーが先, 空きレーンは単日バーで埋める)
+    return cells.chunked(7).map { week ->
+      val lanes =
+        week
+          .flatMap { it.bars }
+          .filter { it.eventIdx >= 0 && (it.contL || it.contR) }
+          .map { it.eventIdx }
+          .distinct()
+          .sortedBy { events[it].start.let { s -> s.first * 10000 + s.second * 100 + s.third } }
+      if (lanes.isEmpty()) week
+      else
+        week.map { day ->
+          val singles = ArrayDeque(day.bars.filter { it.eventIdx < 0 || !(it.contL || it.contR) })
+          val out = mutableListOf<Bar>()
+          lanes.forEach { idx ->
+            val b = day.bars.firstOrNull { it.eventIdx == idx }
+            if (b != null) out += b else if (singles.isNotEmpty()) out += singles.removeFirst()
+          }
+          out += singles
+          day.copy(bars = out)
+        }
+    }
   }
 
   private fun cmpDay(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int =
