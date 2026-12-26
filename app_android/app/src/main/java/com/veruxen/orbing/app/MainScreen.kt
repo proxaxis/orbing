@@ -293,10 +293,12 @@ private fun MonthView(
 ) {
     Column(Modifier.fillMaxSize()) {
         WeekdayHeader()
-        // セル高は "日付ヘッダー + 最大表示数本分のバー" で決める (バー高は固定).
-        // 画面に収まらない時だけスクロール
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            val rowH = DAY_HEADER_H + BAR_PITCH * ui.maxBars
+        // セル高は "日付ヘッダー + 最大表示数本分のバー" (バー高は固定).
+        // 領域に余裕がある時は行を均等に引き延ばし, 収まらない時はスクロール
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
+            val rowH = maxOf(maxHeight / weekCount, DAY_HEADER_H + BAR_PITCH * ui.maxBars)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // 月送りは横スライドで遷移
             AnimatedContent(
                 targetState = ui.year to ui.month,
@@ -355,6 +357,7 @@ private fun MonthView(
             }
             // ペインの下に隠れる分をスクロールで見られるよう底上げ
             Spacer(Modifier.height(dockH.dp))
+        }
         }
     }
 }
