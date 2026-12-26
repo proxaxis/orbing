@@ -342,6 +342,7 @@ private fun MonthView(
                                             ui.sel?.contains(idx) == true
                                         } else false,
                                         weather = MockData.weatherFor(cy, cm, day.num)?.icon,
+                                        maxBars = ui.maxBars,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -389,6 +390,7 @@ private fun DayCell(
     col: Int,
     selected: Boolean,
     weather: String?,
+    maxBars: Int,
     modifier: Modifier = Modifier,
 ) {
     val bgMod = when {
@@ -439,40 +441,48 @@ private fun DayCell(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-            day.bars.take(6).forEach { bar ->
-                // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
-                val shape = when {
-                    bar.contL && bar.contR -> RectangleShape
-                    bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
-                    bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
-                    else -> RoundedCornerShape(2.dp)
-                }
-                Text(
-                    text = bar.label,
-                    fontSize = 8.sp,
-                    // 既定の行高はフォントパディング込みで大きすぎるので詰める (6スタック用)
-                    lineHeight = 9.sp,
-                    // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
-                    color = if (bar.showLabel) Color.White else Color.Transparent,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            top = 0.5.dp,
-                            start = if (bar.contL) 0.dp else 3.dp,
-                            end = if (bar.contR) 0.dp else 2.dp,
+        // バー領域: 残りのセル高さを最大表示数で等分してちょうど満杯にする
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp)) {
+            val barH = maxHeight / maxBars
+            Column(Modifier.fillMaxWidth()) {
+                day.bars.take(maxBars).forEach { bar ->
+                    // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
+                    val shape = when {
+                        bar.contL && bar.contR -> RectangleShape
+                        bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
+                        bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
+                        else -> RoundedCornerShape(2.dp)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = 0.5.dp,
+                                start = if (bar.contL) 0.dp else 3.dp,
+                                end = if (bar.contR) 0.dp else 2.dp,
+                            )
+                            .height(barH - 0.5.dp)
+                            .background(Color(bar.color), shape)
+                            .padding(horizontal = 3.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = bar.label,
+                            fontSize = 8.sp,
+                            lineHeight = 9.sp,
+                            // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
+                            color = if (bar.showLabel) Color.White else Color.Transparent,
+                            maxLines = 1,
                         )
-                        .background(Color(bar.color), shape)
-                        .padding(horizontal = 3.dp, vertical = 0.5.dp),
-                )
+                    }
+                }
             }
         }
         }
         // 表示しきれない分はセル右下に半透明で重ねる
-        if (day.bars.size > 6) {
+        if (day.bars.size > maxBars) {
             Text(
-                text = "+${day.bars.size - 6}件",
+                text = "+${day.bars.size - maxBars}件",
                 fontSize = 8.sp,
                 color = orb.text,
                 modifier = Modifier

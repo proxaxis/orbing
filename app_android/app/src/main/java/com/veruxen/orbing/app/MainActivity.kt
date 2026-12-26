@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                         }
                         entry<Route.Config> {
                             ConfigScreen(
+                                vm,
                                 onBack = { backStack.removeLastOrNull() },
                                 onNav = { backStack.add(it) },
                             )

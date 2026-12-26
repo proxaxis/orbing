@@ -28,6 +28,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sessionOpen: Boolean = false,
         /** カレンダー行の表示チェック (MockData.calendars と同じ順序) */
         val calChecked: List<Boolean> = MockData.calendars.map { it.checked },
+        /** セルに表示するイベントバーの最大数 (ちょうどこの本数でセルが満杯になる) */
+        val maxBars: Int = 6,
     ) {
         /** ペインの予定一覧を出す高さか */
         val paneBodyVisible get() = paneH >= 160
@@ -35,6 +37,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
+
+    /** セルのイベントバー最大表示数 (個人設定) */
+    fun setMaxBars(n: Int) = _ui.update { it.copy(maxBars = n.coerceIn(2, 10)) }
 
     // ---------- 月移動 ----------
 

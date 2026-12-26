@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Calendar
 
 // ---------- 共通枠 (✕ ヘッダー + スクロール本体) ----------
@@ -1302,11 +1303,12 @@ fun SetAlarmsScreen(onBack: () -> Unit) {
 private data class ConfigSection(val icon: String, val title: String, val body: List<Pair<String, String>>)
 
 @Composable
-fun ConfigScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
+fun ConfigScreen(vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
     val sections = remember {
         listOf(
             ConfigSection("sliders", "アラーム", listOf("link" to "アラームを管理", "clock" to "デフォルトのアラート: 10分前 音")),
-            ConfigSection("eye", "表示", listOf("palette" to "テーマ", "globe" to "言語", "calendar-days" to "週の開始曜日")),
+            ConfigSection("eye", "表示", listOf("palette" to "テーマ", "globe" to "言語", "calendar-days" to "週の開始曜日", "layer-group" to "セルのイベント最大表示数")),
             ConfigSection("calendar-days", "カレンダー", listOf("square-check" to "週末を表示", "square-check" to "祝日を表示")),
             ConfigSection("image", "写真共有", listOf("link" to "アルバム連携")),
             ConfigSection("users", "連絡先連携", listOf("link" to "連絡先を接続")),
@@ -1343,6 +1345,22 @@ fun ConfigScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
                     if (open) {
                         Column(Modifier.padding(top = 10.dp)) {
                             sec.body.forEach { (icon, label) ->
+                                if (label == "セルのイベント最大表示数") {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Fa(icon, Modifier.size(18.dp), size = 13.sp)
+                                        Text(label, fontSize = 14.sp, color = orb.text,
+                                            modifier = Modifier.weight(1f).padding(start = 10.dp))
+                                        FaButton("minus", onClick = { vm.setMaxBars(ui.maxBars - 1) },
+                                            boxSize = 30.dp, size = 12.sp)
+                                        Text("${ui.maxBars}件", fontSize = 14.sp, color = orb.text,
+                                            modifier = Modifier.padding(horizontal = 10.dp))
+                                        FaButton("plus", onClick = { vm.setMaxBars(ui.maxBars + 1) },
+                                            boxSize = 30.dp, size = 12.sp)
+                                    }
+                                } else {
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
@@ -1361,6 +1379,7 @@ fun ConfigScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
                                         color = if (label == "アラームを管理") orb.accentBlue else orb.text,
                                         modifier = Modifier.padding(start = 10.dp),
                                     )
+                                }
                                 }
                             }
                         }
