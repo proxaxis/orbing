@@ -37,27 +37,33 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:orientation="horizontal"
-                    android:gravity="bottom"
-                    android:paddingStart="8dp"
-                    android:paddingBottom="6dp">
+                    android:gravity="center_vertical"
+                    android:paddingStart="8dp">
 
-                    <TextView
-                        android:id="@+id/toolbarTitle"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="12月"
-                        android:textSize="20sp"
-                        android:textStyle="bold"
-                        android:textColor="#1B1B1B" />
+                        android:orientation="horizontal"
+                        android:gravity="bottom">
 
-                    <TextView
-                        android:id="@+id/toolbarYear"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="2026年"
-                        android:textSize="11sp"
-                        android:textColor="#1B1B1B" />
+                        <TextView
+                            android:id="@+id/toolbarTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="12月"
+                            android:textSize="20sp"
+                            android:textStyle="bold"
+                            android:textColor="#1B1B1B" />
+
+                        <TextView
+                            android:id="@+id/toolbarYear"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="2026年"
+                            android:textSize="11sp"
+                            android:textColor="#1B1B1B" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <com.veruxen.orbing.app.FAIconView
