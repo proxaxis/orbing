@@ -593,9 +593,9 @@ private fun DatePane(
                     .fillMaxWidth()
                     .paneGestures(
                         onDrag = { dy ->
-                            vm.setPaneH(ui.paneH + with(density) { dy.toDp().value }.toInt(), clampH)
+                            vm.dragPane(with(density) { dy.toDp().value }.toInt(), clampH)
                         },
-                        onDragEnd = { if (ui.paneH < 150) vm.collapsePane() },
+                        onDragEnd = { vm.settlePane() },
                         onTap = { vm.tapPane(maxHdp) },
                         onLongPress = { local -> onMenu(paneBounds.topLeft + local) },
                     ),
@@ -752,8 +752,6 @@ private fun Modifier.paneGestures(
 ): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown()
-        var startH = 0f
-        var dragging = false
         val res = withTimeoutOrNull(550L) {
             while (true) {
                 val ev = awaitPointerEvent()
@@ -768,12 +766,13 @@ private fun Modifier.paneGestures(
         when (res) {
             "up" -> onTap()
             "drag" -> {
-                dragging = true
+                var prevY = down.position.y
                 while (true) {
                     val ev = awaitPointerEvent()
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     ch.consume()
-                    onDrag(((down.position.y - ch.position.y)).toInt())
+                    onDrag((prevY - ch.position.y).toInt())
+                    prevY = ch.position.y
                     if (ch.changedToUp()) break
                 }
                 onDragEnd()
@@ -805,7 +804,7 @@ private fun QuickPane(vm: MainViewModel, ui: MainViewModel.UiState) {
                     .fillMaxWidth()
                     .paneGestures(
                         onDrag = { dy ->
-                            vm.setQuickH(ui.quickH + with(density) { dy.toDp().value }.toInt(), clampH)
+                            vm.dragQuick(with(density) { dy.toDp().value }.toInt(), clampH)
                         },
                         onDragEnd = {},
                         onTap = { vm.tapQuick(maxHdp) },
