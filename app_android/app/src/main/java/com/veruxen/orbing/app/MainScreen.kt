@@ -94,20 +94,11 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
     }
 
     fun viewMenu() {
-        val items = mutableListOf<MenuEntry>()
-        if (ui.mode != MainViewModel.Mode.MONTH) {
-            items += MenuEntry("calendar-days", "月表示にする") { vm.setMode(MainViewModel.Mode.MONTH) }
-        }
-        if (ui.mode != MainViewModel.Mode.VERTICAL) {
-            items += MenuEntry("arrows-up-down", "縦スクロール表示にする") { vm.setMode(MainViewModel.Mode.VERTICAL) }
-        }
-        items += MenuEntry("magnifying-glass", "イベント検索") { onNav(Route.Search) }
-        items += MenuEntry("wand-magic-sparkles", "自然言語で予定登録") { vm.openQuick() }
-        if (ui.mode != MainViewModel.Mode.WEEK) {
-            items += MenuEntry("bars-staggered", "TL表示にする") { vm.setMode(MainViewModel.Mode.WEEK) }
-        }
-        items += MenuEntry("gear", "個人設定") { onNav(Route.Config) }
-        showMenu(items)
+        showMenu(listOf(
+            MenuEntry("magnifying-glass", "イベント検索") { onNav(Route.Search) },
+            MenuEntry("wand-magic-sparkles", "自然言語で予定登録") { vm.openQuick() },
+            MenuEntry("gear", "個人設定") { onNav(Route.Config) },
+        ))
     }
 
     // ペインが占める下端の高さ (FAB の追従とビュー領域の押し上げに使う)
@@ -147,22 +138,17 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                     ) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = when (ui.mode) {
-                                    MainViewModel.Mode.WEEK -> "12/21 - 12/27"
-                                    else -> "${ui.month}月"
-                                },
+                                text = "${ui.month}月",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = orb.text,
                             )
-                            if (ui.mode != MainViewModel.Mode.WEEK) {
-                                Text(
-                                    text = "${ui.year}年",
-                                    fontSize = 11.sp,
-                                    color = orb.text,
-                                    modifier = Modifier.padding(start = 6.dp),
-                                )
-                            }
+                            Text(
+                                text = "${ui.year}年",
+                                fontSize = 11.sp,
+                                color = orb.text,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
                         }
                     }
                     FaButton("ellipsis-vertical", onClick = ::viewMenu)
@@ -175,11 +161,7 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                         .fillMaxWidth()
                         .padding(bottom = dockH.dp),
                 ) {
-                    when (ui.mode) {
-                        MainViewModel.Mode.MONTH -> MonthView(vm, ui, dayContextMenu)
-                        MainViewModel.Mode.VERTICAL -> VerticalView(vm, ui, dayContextMenu)
-                        MainViewModel.Mode.WEEK -> WeekView(onNav)
-                    }
+                    MonthView(vm, ui, dayContextMenu)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -527,123 +509,6 @@ private fun Modifier.monthGestures(
     }
 }
 
-// ---------- 縦スクロールビュー ----------
-
-@Composable
-private fun VerticalView(
-    vm: MainViewModel,
-    ui: MainViewModel.UiState,
-    onContextMenu: (Offset?) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-    ) {
-        WeekdayHeader()
-        repeat(3) { i ->
-            var y = ui.year
-            var m = ui.month + i
-            if (m > 12) { y += (m - 1) / 12; m = (m - 1) % 12 + 1 }
-            Text(
-                "${y}年 ${m}月",
-                fontSize = 13.sp,
-                color = orb.textLight,
-                modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
-            )
-            val weeks = remember(y, m) { MockData.weeksOf(y, m) }
-            Column(Modifier.fillMaxWidth()) {
-                weeks.forEachIndexed { wi, week ->
-                    Row(Modifier.fillMaxWidth().height(70.dp)) {
-                        week.forEachIndexed { col, day ->
-                            val (cy, cm) = cellMonth(y, m, wi, day.off)
-                            DayCell(
-                                day = day,
-                                col = col,
-                                selected = false,
-                                weather = MockData.weatherFor(cy, cm, day.num)?.icon,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ---------- 週ビュー (タイムライン) ----------
-
-@Composable
-private fun WeekView(onNav: (Route) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(34.dp)) {
-            Spacer(Modifier.width(56.dp))
-            "日月火水木金土".forEachIndexed { i, w ->
-                Text(
-                    w.toString(),
-                    fontSize = 13.sp,
-                    color = if (i == 4) orb.primary else orb.text,
-                    modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
-        BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            val hourH = 60.dp
-            val colW = (maxWidth - 56.dp) / 7
-            Box(Modifier.fillMaxWidth().height(24 * hourH)) {
-                for (h in 6..23) {
-                    Text(
-                        "%d:00".format(h),
-                        fontSize = 10.sp,
-                        color = orb.textLight,
-                        modifier = Modifier
-                            .width(48.dp)
-                            .offset(y = hourH * h)
-                            .padding(start = 4.dp),
-                    )
-                    HorizontalDivider(
-                        color = orb.divider,
-                        modifier = Modifier.offset(y = hourH * h + 8.dp),
-                    )
-                }
-                WeekEventBlock(56.dp + colW * 3 + 2.dp, hourH * 10f, colW - 4.dp, hourH * 2f,
-                    Color(MockData.PINK), "定例MTG") { onNav(Route.EventDetail) }
-                WeekEventBlock(56.dp + colW * 4 + 2.dp, hourH * 13f, colW - 4.dp, hourH * 2f,
-                    Color(MockData.TEAL), "顧客打合せ") { onNav(Route.EventDetail) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekEventBlock(
-    x: androidx.compose.ui.unit.Dp,
-    y: androidx.compose.ui.unit.Dp,
-    w: androidx.compose.ui.unit.Dp,
-    h: androidx.compose.ui.unit.Dp,
-    color: Color,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .offset(x = x, y = y)
-            .width(w)
-            .height(h)
-            .background(color, RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-    ) {
-        Text(label, fontSize = 9.sp, color = Color.White)
-    }
-}
 
 // ---------- 日付ペイン ----------
 

@@ -1,30 +1,18 @@
 package com.veruxen.orbing.app
 
 import android.app.Application
-import android.content.Context
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-
-private val Context.settingsStore by preferencesDataStore("orbing")
 
 /**
  * メイン画面の UI 状態を保持する ViewModel.
- * 表示月・選択範囲・ペイン高さ・ビューモード・ドロワー内の開閉を管理する.
+ * 表示月・選択範囲・ペイン高さ・ドロワー内の開閉を管理する.
  */
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
-    enum class Mode { MONTH, VERTICAL, WEEK }
-
     data class UiState(
-        val mode: Mode = Mode.MONTH,
         val year: Int = 2026,
         val month: Int = 12,
         /** 選択中の日付範囲 (グリッドの平坦化インデックス wi*7+col) */
@@ -47,24 +35,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
-
-    private val modeKey = stringPreferencesKey("view_mode")
-
-    init {
-        // ビューモードだけ永続化する (実アプリの個人設定の最小限の移植)
-        viewModelScope.launch {
-            val saved = getApplication<Application>().settingsStore.data.first()[modeKey]
-            saved?.let { s -> runCatching { Mode.valueOf(s) }.getOrNull() }
-                ?.let { m -> _ui.update { it.copy(mode = m) } }
-        }
-    }
-
-    fun setMode(mode: Mode) {
-        _ui.update { it.copy(mode = mode) }
-        viewModelScope.launch {
-            getApplication<Application>().settingsStore.edit { it[modeKey] = mode.name }
-        }
-    }
 
     // ---------- 月移動 ----------
 
