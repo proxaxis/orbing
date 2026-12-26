@@ -434,7 +434,7 @@ private fun DayCell(
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-            day.bars.forEach { bar ->
+            day.bars.take(3).forEach { bar ->
                 Text(
                     text = bar.label,
                     fontSize = 9.sp,
@@ -445,6 +445,14 @@ private fun DayCell(
                         .padding(top = 1.dp, end = 2.dp)
                         .background(Color(bar.color), RoundedCornerShape(3.dp))
                         .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
+            if (day.bars.size > 3) {
+                Text(
+                    text = "+${day.bars.size - 3}件",
+                    fontSize = 8.sp,
+                    color = orb.textLight,
+                    modifier = Modifier.padding(top = 1.dp, start = 4.dp),
                 )
             }
         }

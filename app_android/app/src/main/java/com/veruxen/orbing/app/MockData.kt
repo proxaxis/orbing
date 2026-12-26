@@ -122,7 +122,7 @@ object MockData {
 
   /** monthWeeks のバーを日付別に展開 (2026-12 のセル, 月外セルは隣月へ) */
   private val barMap: Map<Triple<Int, Int, Int>, List<Bar>> by lazy {
-    val m = mutableMapOf<Triple<Int, Int, Int>, List<Bar>>()
+    val m = mutableMapOf<Triple<Int, Int, Int>, MutableList<Bar>>()
     monthWeeks.forEachIndexed { wi, week ->
       week.forEachIndexed { _, day ->
         val (y, mo) =
@@ -131,7 +131,17 @@ object MockData {
             day.off -> 2027 to 1
             else -> 2026 to 12
           }
-        if (day.bars.isNotEmpty()) m[Triple(y, mo, day.num)] = day.bars
+        if (day.bars.isNotEmpty()) m[Triple(y, mo, day.num)] = day.bars.toMutableList()
+      }
+    }
+    // イベントは期間中の各日にバーを展開する (複数日イベントがグリッドにも帯で出る)
+    events.forEach { e ->
+      var d = e.start
+      while (cmpDay(d, e.end) <= 0) {
+        val list = m.getOrPut(d) { mutableListOf() }
+        // 省略ラベルのバーが同じイベントを指していれば重複させない
+        if (list.none { b -> e.title.startsWith(b.label) }) list += Bar(e.title, e.color)
+        d = addDays(d, 1)
       }
     }
     m
@@ -177,6 +187,12 @@ object MockData {
   private fun cmpDay(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int =
     compareValuesBy(a, b, { it.first }, { it.second }, { it.third })
 
+  private fun addDays(t: Triple<Int, Int, Int>, n: Int): Triple<Int, Int, Int> {
+    val c = java.util.GregorianCalendar(t.first, t.second - 1, t.third)
+    c.add(java.util.Calendar.DAY_OF_MONTH, n)
+    return Triple(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
+  }
+
   /** モックイベント一覧. 時間列パーツは選択日との位置関係で組み立てる */
   private val events =
     listOf(
@@ -189,6 +205,11 @@ object MockData {
       MockEvent("う", "", TEAL, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "18:00", "19:00"),
       MockEvent("🍰 proxa", "", PINK, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "19:30", "20:30"),
       MockEvent("年末タスク棚卸し", "来年の計画メモ", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "21:00", "22:00"),
+      // 複数日にわたるイベント: グリッドにも帯として出る
+      MockEvent("プロジェクト中間報告", "資料作成とレビュー", PINK, Triple(2026, 12, 15), Triple(2026, 12, 17), true),
+      MockEvent("社内研修", "オンライン受講", BROWN, Triple(2026, 12, 9), Triple(2026, 12, 10), false, "13:00", "17:00"),
+      // 年をまたぐ終日イベント
+      MockEvent("年末年始旅行", "実家に帰省", TEAL, Triple(2026, 12, 30), Triple(2027, 1, 2), true),
     )
 
   /**
