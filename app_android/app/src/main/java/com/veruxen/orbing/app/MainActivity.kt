@@ -245,7 +245,7 @@ class MainActivity : AppCompatActivity() {
                     val label = TextView(this).apply {
                         text = "${y}年 ${m}月"
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        setTextColor(Color.parseColor("#8A8F98"))
+                        setTextColor(getColor(R.color.text_light))
                         setPadding(4.dp(), 10.dp(), 0, 4.dp())
                     }
                     grid.addView(label)
@@ -301,7 +301,7 @@ class MainActivity : AppCompatActivity() {
                     num.setBackgroundResource(R.drawable.bg_today_num)
                     num.setTextColor(Color.WHITE)
                     num.setPadding(6.dp(), 0, 6.dp(), 0)
-                } else if (col == 0) num.setTextColor(Color.parseColor("#D64541"))
+                } else if (col == 0) num.setTextColor(getColor(R.color.sunday))
                 else if (col == 6) num.setTextColor(Color.parseColor("#3B6BD6"))
                 else if (day.today) num.setTextColor(Color.parseColor("#3FA45B"))
                 if (day.off) num.alpha = 0.4f
@@ -387,7 +387,7 @@ class MainActivity : AppCompatActivity() {
                 text = names[i]
                 textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(if (i == 4) Color.parseColor("#EF5350") else Color.parseColor("#1B1B1B"))
+                setTextColor(if (i == 4) getColor(R.color.primary) else getColor(R.color.text))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             }
             daysRow.addView(t)
@@ -399,13 +399,13 @@ class MainActivity : AppCompatActivity() {
             val label = TextView(this).apply {
                 text = "%d:00".format(h)
                 textSize = 10f
-                setTextColor(Color.parseColor("#8A8F98"))
+                setTextColor(getColor(R.color.text_light))
                 layoutParams = FrameLayout.LayoutParams(48.dp(), 16.dp()).apply {
                     leftMargin = 4.dp(); topMargin = h * hourPx
                 }
             }
             val line = View(this).apply {
-                setBackgroundColor(Color.parseColor("#E3E7EB"))
+                setBackgroundColor(getColor(R.color.divider))
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, 1
                 ).apply { topMargin = h * hourPx + 8.dp() }
@@ -594,12 +594,12 @@ class MainActivity : AppCompatActivity() {
                                 text = p.value
                                 textSize = 12f
                                 gravity = Gravity.CENTER
-                                setTextColor(Color.parseColor("#1B1B1B"))
+                                setTextColor(getColor(R.color.text))
                             }
                         MockData.TimePart.Bar ->
                             View(this).apply {
                                 layoutParams = LinearLayout.LayoutParams(1.dp(), 10.dp())
-                                setBackgroundColor(Color.parseColor("#8A8F98"))
+                                setBackgroundColor(getColor(R.color.text_light))
                             }
                         MockData.TimePart.ArrowUp,
                         MockData.TimePart.ArrowDown,
@@ -607,7 +607,7 @@ class MainActivity : AppCompatActivity() {
                             FAIconView(this).apply {
                                 setIcon(if (p == MockData.TimePart.ArrowUp) "arrow-up" else "arrow-down")
                                 textSize = 9f
-                                setTextColor(Color.parseColor("#8A8F98"))
+                                setTextColor(getColor(R.color.text_light))
                                 layoutParams = LinearLayout.LayoutParams(
                                     LinearLayout.LayoutParams.WRAP_CONTENT, 14.dp(),
                                 )
@@ -648,7 +648,7 @@ class MainActivity : AppCompatActivity() {
             binding.menuPanel.addView(row)
             if (i < items.size - 1) {
                 val div = View(this).apply {
-                    setBackgroundColor(Color.parseColor("#E3E7EB"))
+                    setBackgroundColor(getColor(R.color.divider))
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, 1
                     ).apply { setMargins(6.dp(), 0, 6.dp(), 0) }

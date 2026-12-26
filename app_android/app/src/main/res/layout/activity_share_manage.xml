@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="@color/bg">
 
     <include layout="@layout/include_screen_header" />
 
@@ -52,7 +52,7 @@
                 android:layout_weight="1"
                 android:text="2026/12/25"
                 android:textSize="14sp"
-                android:textColor="#1B1B1B" />
+                android:textColor="@color/text" />
 
             <com.veruxen.orbing.app.FAIconView
                 android:layout_width="18dp"
@@ -80,7 +80,7 @@
                 android:layout_weight="1"
                 android:text="2026/12/31"
                 android:textSize="14sp"
-                android:textColor="#1B1B1B" />
+                android:textColor="@color/text" />
 
             <com.veruxen.orbing.app.FAIconView
                 android:layout_width="18dp"
@@ -98,7 +98,7 @@
         android:text="共有リンクを生成"
         android:textSize="15sp"
         android:textStyle="bold"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/text_on_primary"
         android:background="@drawable/bg_button_primary" />
 
     <LinearLayout
@@ -115,6 +115,6 @@
             android:text="発行済みリンク"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:textColor="#1B1B1B" />
+            android:textColor="@color/text" />
     </LinearLayout>
 </LinearLayout>

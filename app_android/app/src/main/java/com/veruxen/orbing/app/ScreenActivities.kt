@@ -213,7 +213,7 @@ class ConfigActivity : AppCompatActivity() {
                 val tv = TextView(this).apply {
                     text = label
                     textSize = 14f
-                    setTextColor(if (label == "アラームを管理") Color.parseColor("#5B8DEF") else Color.parseColor("#1B1B1B"))
+                    setTextColor(if (label == "アラームを管理") Color.parseColor("#5B8DEF") else getColor(R.color.text))
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginStart = dpi(10)
                     }

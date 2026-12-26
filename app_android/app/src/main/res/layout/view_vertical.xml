@@ -9,13 +9,13 @@
         android:layout_height="32dp"
         android:orientation="horizontal">
 
-        <TextView style="@style/WeekdayLabel" android:text="日" android:textColor="#D64541" />
+        <TextView style="@style/WeekdayLabel" android:text="日" android:textColor="@color/sunday" />
         <TextView style="@style/WeekdayLabel" android:text="月" />
         <TextView style="@style/WeekdayLabel" android:text="火" />
         <TextView style="@style/WeekdayLabel" android:text="水" />
         <TextView style="@style/WeekdayLabel" android:text="木" />
         <TextView style="@style/WeekdayLabel" android:text="金" />
-        <TextView style="@style/WeekdayLabel" android:text="土" android:textColor="#3B6BD6" />
+        <TextView style="@style/WeekdayLabel" android:text="土" android:textColor="@color/saturday" />
     </LinearLayout>
 
     <ScrollView

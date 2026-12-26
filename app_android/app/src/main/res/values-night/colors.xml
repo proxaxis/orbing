@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 実アプリ vars.scss の dark テーマに相当 (bg-1=黒+10%, bg-2=黒+20%, bg-3=黒+30%) -->
+    <color name="bg">#1A1A1A</color>
+    <color name="text">#FFFFFF</color>
+    <color name="text_light">#666666</color>
+    <color name="panel">#333333</color>
+    <color name="divider">#4D4D4D</color>
+    <color name="today_bg">#4A3030</color>
+    <color name="today_cell">#2E4030</color>
+    <color name="sel_bg">#4A3030</color>
+    <color name="overlay">#B3000000</color>
+</resources>

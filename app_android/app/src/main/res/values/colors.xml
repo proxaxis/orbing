@@ -3,11 +3,16 @@
     <color name="ic_launcher_background">#FF3434</color>
     <color name="primary">#EF5350</color>
     <color name="primary_dark">#D64541</color>
+    <color name="bg">#FFFFFF</color>
     <color name="text">#1B1B1B</color>
+    <color name="text_on_primary">#FFFFFF</color>
     <color name="text_light">#8A8F98</color>
     <color name="panel">#F1F2F4</color>
     <color name="divider">#E2E4E8</color>
     <color name="sunday">#D64541</color>
     <color name="saturday">#3B6BD6</color>
     <color name="today_bg">#FBE3E3</color>
+    <color name="today_cell">#DCEDC8</color>
+    <color name="sel_bg">#FAD4D4</color>
+    <color name="overlay">#B3FFFFFF</color>
 </resources>

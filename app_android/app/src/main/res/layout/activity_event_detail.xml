@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="@color/bg">
 
     <include layout="@layout/include_screen_header" />
 
@@ -32,14 +32,14 @@
                     android:text="12/25 (木) 15:00 - 17:00"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="毎週 木曜日"
                     android:textSize="12sp"
-                    android:textColor="#8A8F98" />
+                    android:textColor="@color/text_light" />
             </LinearLayout>
 
             <!-- タイトル -->
@@ -64,7 +64,7 @@
                     android:text="オフィスクリーニング・大掃除"
                     android:textSize="17sp"
                     android:textStyle="bold"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
             </LinearLayout>
 
             <!-- 参加状況ボタン -->
@@ -83,7 +83,7 @@
                     android:gravity="center"
                     android:text="参加"
                     android:textSize="14sp"
-                    android:textColor="#1B1B1B"
+                    android:textColor="@color/text"
                     android:background="@drawable/bg_field" />
 
                 <Space
@@ -97,7 +97,7 @@
                     android:gravity="center"
                     android:text="不参加"
                     android:textSize="14sp"
-                    android:textColor="#1B1B1B"
+                    android:textColor="@color/text"
                     android:background="@drawable/bg_field" />
             </LinearLayout>
 
@@ -141,7 +141,7 @@
                         android:layout_marginStart="10dp"
                         android:text="候補日程"
                         android:textSize="14sp"
-                        android:textColor="#1B1B1B" />
+                        android:textColor="@color/text" />
 
                     <com.veruxen.orbing.app.FAIconView
                         android:id="@+id/candChevron"

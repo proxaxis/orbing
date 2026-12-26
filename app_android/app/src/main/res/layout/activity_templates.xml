@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="@color/bg">
 
     <include layout="@layout/include_screen_header" />
 
@@ -19,7 +19,7 @@
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:textSize="40sp"
-            android:textColor="#C5CBD4"
+            android:textColor="@color/text_light"
             app:faIcon="note-sticky" />
 
         <TextView
@@ -28,7 +28,7 @@
             android:layout_marginTop="8dp"
             android:text="テンプレートがありません"
             android:textSize="15sp"
-            android:textColor="#8A8F98" />
+            android:textColor="@color/text_light" />
     </LinearLayout>
 
     <TextView
@@ -38,6 +38,6 @@
         android:gravity="center"
         android:text="新しいテンプレートを作成"
         android:textSize="15sp"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/text_on_primary"
         android:background="@drawable/bg_button_primary" />
 </LinearLayout>

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="@color/bg">
 
     <include layout="@layout/include_screen_header" />
 
@@ -15,7 +15,7 @@
         android:paddingHorizontal="16dp"
         android:paddingBottom="8dp"
         android:textSize="11sp"
-        android:textColor="#8A8F98" />
+        android:textColor="@color/text_light" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -60,7 +60,7 @@
                     android:textSize="15sp"
                     android:padding="10dp"
                     android:background="@drawable/bg_field_border"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
             </LinearLayout>
 
             <!-- 現在の保存先 -->
@@ -87,7 +87,7 @@
                     android:paddingStart="8dp"
                     android:text="メインカレンダー"
                     android:textSize="13sp"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <LinearLayout
                     android:id="@+id/calChange"
@@ -101,7 +101,7 @@
                         android:layout_width="12dp"
                         android:layout_height="12dp"
                         android:textSize="10sp"
-                        android:textColor="#1B1B1B"
+                        android:textColor="@color/text"
                         app:faIcon="arrows-rotate" />
 
                     <TextView
@@ -110,7 +110,7 @@
                         android:paddingStart="4dp"
                         android:text="変更"
                         android:textSize="11sp"
-                        android:textColor="#1B1B1B" />
+                        android:textColor="@color/text" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -144,7 +144,7 @@
                 android:checked="true"
                 android:text="終日"
                 android:textSize="13sp"
-                android:textColor="#1B1B1B" />
+                android:textColor="@color/text" />
 
             <!-- 開始年月日 + 時間 -->
             <LinearLayout
@@ -299,13 +299,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <com.veruxen.orbing.app.FAIconView
                     android:layout_width="14dp"
                     android:layout_height="14dp"
                     android:textSize="11sp"
-                    android:textColor="#8A8F98"
+                    android:textColor="@color/text_light"
                     app:faIcon="angles-down" />
 
                 <TextView
@@ -313,7 +313,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="13sp"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
             </LinearLayout>
 
             <!-- タスク: 繰越 + ステータス -->
@@ -361,7 +361,7 @@
                         android:layout_width="12dp"
                         android:layout_height="12dp"
                         android:textSize="10sp"
-                        android:textColor="#8A8F98"
+                        android:textColor="@color/text_light"
                         app:faIcon="palette" />
 
                     <TextView
@@ -390,12 +390,12 @@
                 <LinearLayout
                     android:id="@+id/addLocation"
                     style="@style/FormAddButton">
-                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="#1B1B1B" app:faIcon="location-dot" />
+                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="@color/text" app:faIcon="location-dot" />
                     <TextView style="@style/FormAddButtonText" android:text="場所を追加" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/locationBox" style="@style/FormDetailField" android:visibility="gone">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="location-dot" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="location-dot" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="場所" />
                     </LinearLayout>
                     <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Google Maps の URL または場所の名前" android:padding="10dp" android:textSize="13sp" android:background="@drawable/bg_field_border" />
@@ -404,12 +404,12 @@
                 <LinearLayout
                     android:id="@+id/addDescription"
                     style="@style/FormAddButton">
-                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="#1B1B1B" app:faIcon="align-left" />
+                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="@color/text" app:faIcon="align-left" />
                     <TextView style="@style/FormAddButtonText" android:text="説明を追加" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/descriptionBox" style="@style/FormDetailField" android:visibility="gone">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="align-left" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="align-left" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="説明" />
                     </LinearLayout>
                     <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="イベントの説明" android:minLines="3" android:gravity="top" android:padding="10dp" android:textSize="13sp" android:background="@drawable/bg_field_border" />
@@ -418,12 +418,12 @@
                 <LinearLayout
                     android:id="@+id/addTag"
                     style="@style/FormAddButton">
-                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="#1B1B1B" app:faIcon="tag" />
+                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="@color/text" app:faIcon="tag" />
                     <TextView style="@style/FormAddButtonText" android:text="タグを追加" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/tagBox" style="@style/FormDetailField" android:visibility="gone">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="tag" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="tag" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="タグ" />
                     </LinearLayout>
                     <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="空白またはカンマ区切り (例: 仕事, 買い物)" android:padding="10dp" android:textSize="13sp" android:background="@drawable/bg_field_border" />
@@ -432,12 +432,12 @@
                 <LinearLayout
                     android:id="@+id/addNote"
                     style="@style/FormAddButton">
-                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="#1B1B1B" app:faIcon="file-shield" />
+                    <com.veruxen.orbing.app.FAIconView android:layout_width="12dp" android:layout_height="12dp" android:textSize="10sp" android:textColor="@color/text" app:faIcon="file-shield" />
                     <TextView style="@style/FormAddButtonText" android:text="ノートを追加" />
                 </LinearLayout>
                 <LinearLayout android:id="@+id/noteBox" style="@style/FormDetailField" android:visibility="gone">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="file-shield" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="file-shield" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="個人用ノート" />
                     </LinearLayout>
                     <EditText android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="自分だけに表示されます" android:minLines="3" android:gravity="top" android:padding="10dp" android:textSize="13sp" android:background="@drawable/bg_field_border" />
@@ -460,14 +460,14 @@
                     android:text="詳細設定"
                     android:textSize="14sp"
                     android:textStyle="bold"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <com.veruxen.orbing.app.FAIconView
                     android:id="@+id/detailChevron"
                     android:layout_width="18dp"
                     android:layout_height="18dp"
                     android:textSize="13sp"
-                    android:textColor="#8A8F98"
+                    android:textColor="@color/text_light"
                     app:faIcon="chevron-right" />
             </LinearLayout>
 
@@ -481,7 +481,7 @@
                 <!-- 招待するユーザー -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="user-plus" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="user-plus" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="招待するユーザー" />
                     </LinearLayout>
                     <EditText
@@ -498,7 +498,7 @@
                 <!-- タイムゾーン -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="clock" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="clock" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="タイムゾーン" />
                     </LinearLayout>
                     <Spinner android:id="@+id/timeZone" android:layout_width="match_parent" android:layout_height="44dp" android:background="@drawable/bg_field" />
@@ -507,7 +507,7 @@
                 <!-- 公開設定 -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="user-lock" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="user-lock" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="公開設定" />
                     </LinearLayout>
                     <Spinner android:id="@+id/visibility" android:layout_width="match_parent" android:layout_height="44dp" android:background="@drawable/bg_field" />
@@ -517,7 +517,7 @@
                 <!-- 繰り返し -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="arrows-rotate" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="arrows-rotate" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="繰り返し" />
                     </LinearLayout>
                     <Spinner android:id="@+id/recurrenceFreq" android:layout_width="match_parent" android:layout_height="44dp" android:background="@drawable/bg_field" />
@@ -605,7 +605,7 @@
                 <!-- 通知 -->
                 <LinearLayout android:id="@+id/reminderSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="bell" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="bell" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="通知" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/reminderRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
@@ -618,17 +618,17 @@
                 <!-- 候補日程 -->
                 <LinearLayout android:id="@+id/candidateSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="calendar" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="calendar" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="候補日程" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/candidateRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                    <TextView android:id="@+id/addCandidate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="6dp" android:text="候補を追加" android:textSize="12sp" android:textColor="#EF5350" />
+                    <TextView android:id="@+id/addCandidate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:padding="6dp" android:text="候補を追加" android:textSize="12sp" android:textColor="@color/primary" />
                 </LinearLayout>
 
                 <!-- アラーム -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="alarm-clock" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="alarm-clock" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="アラーム" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/alarmRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
@@ -642,7 +642,7 @@
                 <!-- 写真アルバム -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
                     <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="#8A8F98" app:faIcon="image" />
+                        <com.veruxen.orbing.app.FAIconView android:layout_width="11dp" android:layout_height="11dp" android:textSize="9sp" android:textColor="@color/text_light" app:faIcon="image" />
                         <TextView style="@style/FormLabel" android:layout_marginTop="0dp" android:paddingStart="6dp" android:text="写真アルバム" />
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_field_border" android:padding="10dp">
@@ -667,7 +667,7 @@
                     android:layout_height="14dp"
                     android:textSize="12sp"
                     app:faIcon="file-circle-plus" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="テンプレートとして保存" android:textSize="13sp" android:textColor="#1B1B1B" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="テンプレートとして保存" android:textSize="13sp" android:textColor="@color/text" />
             </LinearLayout>
 
             <LinearLayout
@@ -686,7 +686,7 @@
                     android:layout_marginEnd="5dp"
                     android:background="@drawable/bg_field_border">
                     <com.veruxen.orbing.app.FAIconView android:layout_width="14dp" android:layout_height="14dp" android:textSize="12sp" app:faIcon="rotate-left" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="キャンセル" android:textSize="14sp" android:textColor="#1B1B1B" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="キャンセル" android:textSize="14sp" android:textColor="@color/text" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -698,8 +698,8 @@
                     android:gravity="center"
                     android:layout_marginStart="5dp"
                     android:background="@drawable/bg_button_primary">
-                    <com.veruxen.orbing.app.FAIconView android:layout_width="14dp" android:layout_height="14dp" android:textSize="12sp" android:textColor="#FFFFFF" app:faIcon="floppy-disk" />
-                    <TextView android:id="@+id/saveLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="保存" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFFFFF" />
+                    <com.veruxen.orbing.app.FAIconView android:layout_width="14dp" android:layout_height="14dp" android:textSize="12sp" android:textColor="@color/text_on_primary" app:faIcon="floppy-disk" />
+                    <TextView android:id="@+id/saveLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="保存" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/text_on_primary" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

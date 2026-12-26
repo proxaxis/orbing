@@ -16,7 +16,7 @@
         android:paddingStart="8dp"
         android:textSize="20sp"
         android:textStyle="bold"
-        android:textColor="#1B1B1B"
+        android:textColor="@color/text"
         android:gravity="start|center_vertical" />
 
     <LinearLayout

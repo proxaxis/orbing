@@ -95,7 +95,7 @@ class EventFormActivity : AppCompatActivity() {
         TextView(this).apply {
           text = cal.name
           textSize = 13f
-          setTextColor(Color.parseColor("#1B1B1B"))
+          setTextColor(getColor(R.color.text))
           setPadding(dp(8), 0, 0, 0)
         }
       row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -299,7 +299,7 @@ class EventFormActivity : AppCompatActivity() {
             GradientDrawable().apply {
               shape = GradientDrawable.OVAL
               setColor(color)
-              setStroke(dp(1), Color.parseColor("#E2E4E8"))
+              setStroke(dp(1), getColor(R.color.divider))
             }
         }
       cell.addView(

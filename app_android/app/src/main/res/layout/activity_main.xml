@@ -9,7 +9,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#FFFFFF">
+        android:background="@color/bg">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -53,7 +53,7 @@
                             android:text="12月"
                             android:textSize="20sp"
                             android:textStyle="bold"
-                            android:textColor="#1B1B1B" />
+                            android:textColor="@color/text" />
 
                         <TextView
                             android:id="@+id/toolbarYear"
@@ -62,7 +62,7 @@
                             android:layout_marginStart="6dp"
                             android:text="2026年"
                             android:textSize="11sp"
-                            android:textColor="#1B1B1B" />
+                            android:textColor="@color/text" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -103,7 +103,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:textSize="20sp"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/text_on_primary"
                 app:faIcon="wand-magic-sparkles" />
         </FrameLayout>
 
@@ -114,7 +114,7 @@
             android:layout_height="220dp"
             android:layout_gravity="bottom"
             android:orientation="vertical"
-            android:background="#FFFFFF"
+            android:background="@color/bg"
             android:elevation="4dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
@@ -144,7 +144,7 @@
                     android:text="2026年 12月 25日 (金) 2件"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    android:textColor="#1B1B1B"
+                    android:textColor="@color/text"
                     android:gravity="center" />
 
                 <com.veruxen.orbing.app.FAIconView
@@ -171,7 +171,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12sp"
-                    android:textColor="#8A8F98" />
+                    android:textColor="@color/text_light" />
 
                 <TextView
                     android:id="@+id/paneWeatherText"
@@ -179,7 +179,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:textSize="11sp"
-                    android:textColor="#8A8F98" />
+                    android:textColor="@color/text_light" />
             </LinearLayout>
 
             <ScrollView
@@ -204,7 +204,7 @@
             android:layout_height="200dp"
             android:layout_gravity="bottom"
             android:orientation="vertical"
-            android:background="#FFFFFF"
+            android:background="@color/bg"
             android:elevation="5dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
@@ -233,7 +233,7 @@
                     android:text="自然言語で登録"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    android:textColor="#1B1B1B"
+                    android:textColor="@color/text"
                     android:gravity="center" />
 
                 <com.veruxen.orbing.app.FAIconView
@@ -261,7 +261,7 @@
                     android:layout_marginBottom="8dp"
                     android:text="日時と予定を文章で入力することができます"
                     android:textSize="12sp"
-                    android:textColor="#8A8F98" />
+                    android:textColor="@color/text_light" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -293,7 +293,7 @@
                             android:layout_width="16dp"
                             android:layout_height="16dp"
                             android:textSize="12sp"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/text_on_primary"
                             app:faIcon="wand-magic-sparkles" />
 
                         <TextView
@@ -303,7 +303,7 @@
                             android:text="登録"
                             android:textSize="14sp"
                             android:textStyle="bold"
-                            android:textColor="#FFFFFF" />
+                            android:textColor="@color/text_on_primary" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -335,7 +335,7 @@
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:orientation="vertical"
-        android:background="#FFFFFF"
+        android:background="@color/bg"
         android:elevation="8dp"
         android:padding="14dp">
 
@@ -346,7 +346,7 @@
             android:text="Orbit カレンダー"
             android:textSize="22sp"
             android:textStyle="bold"
-            android:textColor="#1B1B1B" />
+            android:textColor="@color/text" />
 
         <!-- カレンダーリスト -->
         <LinearLayout
@@ -371,7 +371,7 @@
                     android:layout_weight="1"
                     android:text="カレンダーリスト"
                     android:textSize="15sp"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <com.veruxen.orbing.app.FAIconView
                     android:id="@+id/calListChevron"
@@ -420,7 +420,7 @@
                     android:layout_weight="1"
                     android:text="セッションリスト"
                     android:textSize="15sp"
-                    android:textColor="#1B1B1B" />
+                    android:textColor="@color/text" />
 
                 <com.veruxen.orbing.app.FAIconView
                     android:id="@+id/sessionChevron"
@@ -474,7 +474,7 @@
                             android:layout_width="16dp"
                             android:layout_height="16dp"
                             android:textSize="11sp"
-                            android:textColor="#1B1B1B"
+                            android:textColor="@color/text"
                             app:faIcon="cloud-arrow-down" />
 
                         <TextView
@@ -483,7 +483,7 @@
                             android:layout_marginStart="5dp"
                             android:text="追加"
                             android:textSize="12sp"
-                            android:textColor="#1B1B1B" />
+                            android:textColor="@color/text" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -493,7 +493,7 @@
                     android:layout_marginTop="8dp"
                     android:text="表示するカレンダーはありません"
                     android:textSize="12sp"
-                    android:textColor="#8A8A8A" />
+                    android:textColor="@color/text_light" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -32,13 +32,13 @@
         android:paddingStart="6dp"
         android:text="前に通知"
         android:textSize="11sp"
-        android:textColor="#1B1B1B" />
+        android:textColor="@color/text" />
 
     <com.veruxen.orbing.app.FAIconView
         android:id="@+id/remRemove"
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:textSize="14sp"
-        android:textColor="#1B1B1B"
+        android:textColor="@color/text"
         app:faIcon="xmark" />
 </LinearLayout>

@@ -17,7 +17,7 @@
             android:layout_height="wrap_content"
             android:textSize="11sp"
             android:textStyle="bold"
-            android:textColor="#1B1B1B" />
+            android:textColor="@color/text" />
 
         <com.veruxen.orbing.app.FAIconView
             android:id="@+id/dayWeather"
@@ -27,7 +27,7 @@
             android:layout_marginTop="1dp"
             android:layout_marginEnd="2dp"
             android:textSize="9sp"
-            android:textColor="#8A8F98"
+            android:textColor="@color/text_light"
             android:visibility="gone" />
     </FrameLayout>
 

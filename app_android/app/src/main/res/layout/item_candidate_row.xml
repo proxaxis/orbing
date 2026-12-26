@@ -11,7 +11,7 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:textSize="13sp"
-        android:textColor="#EF5350"
+        android:textColor="@color/primary"
         app:faIcon="calendar" />
 
     <EditText
@@ -31,7 +31,7 @@
         android:paddingHorizontal="3dp"
         android:text="〜"
         android:textSize="12sp"
-        android:textColor="#8A8F98" />
+        android:textColor="@color/text_light" />
 
     <EditText
         android:id="@+id/candEnd"
@@ -49,6 +49,6 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:textSize="13sp"
-        android:textColor="#8A8F98"
+        android:textColor="@color/text_light"
         app:faIcon="trash" />
 </LinearLayout>

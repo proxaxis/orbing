@@ -14,7 +14,7 @@
         android:layout_width="22dp"
         android:layout_height="22dp"
         android:textSize="20sp"
-        android:textColor="#EF5350"
+        android:textColor="@color/primary"
         app:faIcon="square-check" />
 
     <View
@@ -30,7 +30,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:textSize="14sp"
-        android:textColor="#1B1B1B"
+        android:textColor="@color/text"
         android:ellipsize="end"
         android:maxLines="1" />
 

@@ -24,7 +24,7 @@
         android:paddingHorizontal="4dp"
         android:text="分前に"
         android:textSize="10sp"
-        android:textColor="#1B1B1B" />
+        android:textColor="@color/text" />
 
     <Spinner
         android:id="@+id/alarmMode"
@@ -39,7 +39,7 @@
         android:paddingHorizontal="4dp"
         android:text="で鳴らす"
         android:textSize="10sp"
-        android:textColor="#1B1B1B" />
+        android:textColor="@color/text" />
 
     <CheckBox
         android:id="@+id/alarmEnabled"
@@ -52,6 +52,6 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:textSize="13sp"
-        android:textColor="#1B1B1B"
+        android:textColor="@color/text"
         app:faIcon="xmark" />
 </LinearLayout>

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="@color/bg">
 
     <include layout="@layout/include_screen_header" />
 
@@ -32,7 +32,7 @@
             android:hint="キーワードで検索"
             android:textSize="15sp"
             android:background="@null"
-            android:textColor="#1B1B1B" />
+            android:textColor="@color/text" />
     </LinearLayout>
 
     <TextView
@@ -41,5 +41,5 @@
         android:layout_margin="16dp"
         android:text="検索キーワードを入力してください"
         android:textSize="13sp"
-        android:textColor="#8A8F98" />
+        android:textColor="@color/text_light" />
 </LinearLayout>
