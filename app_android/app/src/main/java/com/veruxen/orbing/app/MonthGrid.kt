@@ -36,7 +36,11 @@ class MonthGrid @JvmOverloads constructor(
     private var lpFired = false
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val lpHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val lpRunnable = Runnable { lpFired = true }
+    private val lpRunnable = Runnable {
+        lpFired = true
+        // 長押し成立後のドラッグは ScrollView に横取りさせない
+        parent?.requestDisallowInterceptTouchEvent(true)
+    }
 
     /** 水平方向が優位かつ幅の3割を超えたら月移動スワイプとみなす */
     private fun isHorizontalSwipe(ev: MotionEvent): Boolean {
@@ -58,12 +62,17 @@ class MonthGrid @JvmOverloads constructor(
                 lpHandler.postDelayed(lpRunnable, 500)
             }
             MotionEvent.ACTION_MOVE -> {
-                if (downPos != null && !dragging &&
-                    (kotlin.math.abs(ev.x - downX) > slop || kotlin.math.abs(ev.y - downY) > slop)
-                ) {
-                    dragging = true
-                    lpHandler.removeCallbacks(lpRunnable)
-                    return true
+                if (downPos != null && !dragging) {
+                    val dx = kotlin.math.abs(ev.x - downX)
+                    val dy = kotlin.math.abs(ev.y - downY)
+                    // 長押し成立後は全方向を範囲選択として横取り.
+                    // 未成立なら横優位の移動のみ横取りし, 縦ドラッグは ScrollView のスクロールに任せる
+                    val want = if (lpFired) dx > slop || dy > slop else dx > slop && dx > dy
+                    if (want) {
+                        dragging = true
+                        lpHandler.removeCallbacks(lpRunnable)
+                        return true
+                    }
                 }
             }
         }

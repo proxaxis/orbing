@@ -157,15 +157,18 @@ class MainActivity : AppCompatActivity() {
         title.setOnTouchListener(listener)
     }
 
-    /** FAB を日付ペインの直上に追従させる */
+    /** FAB を日付ペインの直上に追従させ, ビュー領域の下端もペイン分だけ押し上げる */
     private fun updateFabMargin() {
-        val lp = binding.fab.layoutParams as FrameLayout.LayoutParams
-        lp.bottomMargin = when {
-            quickOpen -> binding.quickPane.height + 12.dp()
-            paneOpen -> binding.datePane.height + 12.dp()
-            else -> 16.dp()
+        val paneH = when {
+            quickOpen -> binding.quickPane.layoutParams.height
+            paneOpen -> binding.datePane.layoutParams.height
+            else -> 0
         }
+        val lp = binding.fab.layoutParams as FrameLayout.LayoutParams
+        lp.bottomMargin = paneH + if (paneH > 0) 12.dp() else 16.dp()
         binding.fab.layoutParams = lp
+        // ペイン展開時はカレンダーの可視領域をペイン上端までに制限し, グリッドをスクロール可能にする
+        binding.viewContainer.setPadding(0, 0, 0, paneH)
     }
 
     // ---------- 自然言語登録ペイン ----------

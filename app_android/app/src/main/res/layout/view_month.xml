@@ -19,11 +19,18 @@
         <TextView style="@style/WeekdayLabel" android:text="土" android:textColor="#3B6BD6" />
     </LinearLayout>
 
-    <!-- 月グリッド (6行 x 7列, Kotlin で充填, ドラッグ範囲選択対応) -->
-    <com.veruxen.orbing.app.MonthGrid
-        android:id="@+id/monthGrid"
+    <!-- 月グリッド (6行 x 7列, Kotlin で充填, ドラッグ範囲選択対応). ペイン展開で領域が潰れたときはスクロール -->
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="vertical" />
+        android:fillViewport="true">
+
+        <com.veruxen.orbing.app.MonthGrid
+            android:id="@+id/monthGrid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="430dp"
+            android:orientation="vertical" />
+    </ScrollView>
 </LinearLayout>
