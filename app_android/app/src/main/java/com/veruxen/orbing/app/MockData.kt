@@ -19,6 +19,8 @@ object MockData {
     val contR: Boolean = false,
     /** 生成元イベントの番号 (週内でレーンを揃えるため). 手書きバーは -1 */
     val eventIdx: Int = -1,
+    /** タイトルテキストを出すか (帯の途中セルでは false で繰り返さない) */
+    val showLabel: Boolean = true,
   )
 
   data class Day(
@@ -199,7 +201,7 @@ object MockData {
           .sortedBy { events[it].start.let { s -> s.first * 10000 + s.second * 100 + s.third } }
       if (lanes.isEmpty()) week
       else
-        week.map { day ->
+        week.mapIndexed { col, day ->
           val singles = ArrayDeque(day.bars.filter { it.eventIdx < 0 || !(it.contL || it.contR) })
           val out = mutableListOf<Bar>()
           lanes.forEach { idx ->
@@ -207,7 +209,14 @@ object MockData {
             if (b != null) out += b else if (singles.isNotEmpty()) out += singles.removeFirst()
           }
           out += singles
-          day.copy(bars = out)
+          // 帯のタイトルは各週の左端セグメント (日曜セルまたはイベント開始日) にだけ出す
+          day.copy(
+            bars =
+              out.map { b ->
+                if (b.eventIdx >= 0 && (b.contL || b.contR)) b.copy(showLabel = !b.contL || col == 0)
+                else b
+              },
+          )
         }
     }
   }

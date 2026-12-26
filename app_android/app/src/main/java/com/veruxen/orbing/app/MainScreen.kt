@@ -426,12 +426,16 @@ private fun DayCell(
                     .then(if (day.off) Modifier else Modifier),
             )
             if (weather != null) {
-                Fa(
-                    weather,
-                    Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp),
-                    size = 9.sp,
-                    color = orb.textLight,
-                )
+                // matchParentSize でヘッダー高さがアイコンに左右されないようにする
+                // (アイコンのあるセルだけバーが数px下にずれるのを防ぐ)
+                Box(Modifier.matchParentSize()) {
+                    Fa(
+                        weather,
+                        Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp),
+                        size = 9.sp,
+                        color = orb.textLight,
+                    )
+                }
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
@@ -446,7 +450,8 @@ private fun DayCell(
                 Text(
                     text = bar.label,
                     fontSize = 9.sp,
-                    color = Color.White,
+                    // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
+                    color = if (bar.showLabel) Color.White else Color.Transparent,
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
