@@ -1,0 +1,1100 @@
+package com.veruxen.orbing.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.times
+import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+// ---------- メイン画面 ----------
+
+data class MenuEntry(val icon: String, val label: String, val action: () -> Unit)
+data class MenuSpec(val items: List<MenuEntry>, val pos: Offset?)
+
+@Composable
+fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf<MenuSpec?>(null) }
+
+    // 戻るキー: メニュー > ドロワー > ペイン の順に閉じる (最後に宣言したものが優先)
+    BackHandler(enabled = ui.quickOpen || ui.paneOpen) {
+        if (ui.quickOpen) vm.closeQuick() else vm.collapsePane()
+    }
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    BackHandler(enabled = menu != null) { menu = null }
+
+    fun showMenu(items: List<MenuEntry>, pos: Offset? = null) {
+        menu = MenuSpec(items, pos)
+    }
+
+    val dayContextMenu: (Offset?) -> Unit = { pos ->
+        showMenu(listOf(
+            MenuEntry("pencil", "予定を作成") { onNav(Route.EventForm("create")) },
+            MenuEntry("list-check", "タスクを作成") { onNav(Route.EventForm("task")) },
+            MenuEntry("note-sticky", "テンプレートで作成") { onNav(Route.Templates) },
+        ), pos)
+    }
+
+    fun viewMenu() {
+        val items = mutableListOf<MenuEntry>()
+        if (ui.mode != MainViewModel.Mode.MONTH) {
+            items += MenuEntry("calendar-days", "月表示にする") { vm.setMode(MainViewModel.Mode.MONTH) }
+        }
+        if (ui.mode != MainViewModel.Mode.VERTICAL) {
+            items += MenuEntry("arrows-up-down", "縦スクロール表示にする") { vm.setMode(MainViewModel.Mode.VERTICAL) }
+        }
+        items += MenuEntry("magnifying-glass", "イベント検索") { onNav(Route.Search) }
+        items += MenuEntry("wand-magic-sparkles", "自然言語で予定登録") { vm.openQuick() }
+        if (ui.mode != MainViewModel.Mode.WEEK) {
+            items += MenuEntry("bars-staggered", "TL表示にする") { vm.setMode(MainViewModel.Mode.WEEK) }
+        }
+        items += MenuEntry("gear", "個人設定") { onNav(Route.Config) }
+        showMenu(items)
+    }
+
+    // ペインが占める下端の高さ (FAB の追従とビュー領域の押し上げに使う)
+    val dockH = when {
+        ui.quickOpen -> ui.quickH
+        ui.paneOpen -> ui.paneH
+        else -> 0
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = orb.bg,
+                modifier = Modifier.width(300.dp),
+            ) {
+                DrawerContent(
+                    ui = ui, vm = vm,
+                    onCalListMenu = { x -> showMenu(x, Offset(20f * 3, 0f)) },
+                    onNav = onNav,
+                    showMenu = ::showMenu,
+                )
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize().background(orb.bg)) {
+            Column(Modifier.fillMaxSize()) {
+                // ツールバー
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FaButton("bars", onClick = { scope.launch { drawerState.open() } })
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = when (ui.mode) {
+                                    MainViewModel.Mode.WEEK -> "12/21 - 12/27"
+                                    else -> "${ui.month}月"
+                                },
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = orb.text,
+                            )
+                            if (ui.mode != MainViewModel.Mode.WEEK) {
+                                Text(
+                                    text = "${ui.year}年",
+                                    fontSize = 11.sp,
+                                    color = orb.text,
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    FaButton("ellipsis-vertical", onClick = ::viewMenu)
+                }
+
+                // ビュー領域 (ペイン分だけ下端を押し上げる)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(bottom = dockH.dp),
+                ) {
+                    when (ui.mode) {
+                        MainViewModel.Mode.MONTH -> MonthView(vm, ui, dayContextMenu)
+                        MainViewModel.Mode.VERTICAL -> VerticalView(vm, ui, dayContextMenu)
+                        MainViewModel.Mode.WEEK -> WeekView(onNav)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            // FAB (自然言語予定登録)
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = (if (dockH > 0) dockH + 12 else 16).dp)
+                    .size(56.dp)
+                    .background(orb.primary, CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = androidx.compose.material3.ripple(),
+                    ) { vm.openQuick() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Fa("wand-magic-sparkles", size = 20.sp, color = orb.textOnPrimary)
+            }
+
+            // 日付ペイン
+            if (ui.paneOpen) {
+                DatePane(vm, ui, onMenu = dayContextMenu, onNav = onNav,
+                    onCardMenu = {
+                        showMenu(listOf(
+                            MenuEntry("pencil", "予定を編集") { onNav(Route.EventForm("edit")) },
+                            MenuEntry("copy", "複製") {},
+                            MenuEntry("trash", "削除") {},
+                        ))
+                    })
+            }
+
+            // 自然言語登録ペイン
+            if (ui.quickOpen) {
+                QuickPane(vm, ui)
+            }
+
+            // メニューオーバーレイ
+            menu?.let { spec -> MenuOverlay(spec) { menu = null } }
+        }
+    }
+}
+
+// ---------- メニューオーバーレイ ----------
+
+@Composable
+private fun MenuOverlay(spec: MenuSpec, onDismiss: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(orb.overlay)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        var panelSize by remember { mutableStateOf(IntSize.Zero) }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val maxX = constraints.maxWidth - panelSize.width - with(density) { 10.dp.roundToPx() }
+            val maxY = constraints.maxHeight - panelSize.height - with(density) { 10.dp.roundToPx() }
+            val px = with(density) { 10.dp.roundToPx() }
+            val x = (spec.pos?.x?.toInt() ?: maxX).coerceIn(px, maxX.coerceAtLeast(px))
+            val y = (spec.pos?.y?.toInt() ?: with(density) { 48.dp.roundToPx() })
+                .coerceIn(px, maxY.coerceAtLeast(px))
+            Column(
+                Modifier
+                    .offset { IntOffset(x, y) }
+                    .onSizeChanged { panelSize = it }
+                    .width(238.dp)
+                    .background(orb.bg, RoundedCornerShape(10.dp))
+                    .padding(4.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+            ) {
+                spec.items.forEachIndexed { i, item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clickable { onDismiss(); item.action() }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Fa(item.icon, Modifier.size(20.dp), size = 16.sp)
+                        Text(item.label, fontSize = 15.sp, color = orb.text,
+                            modifier = Modifier.padding(start = 14.dp))
+                    }
+                    if (i < spec.items.size - 1) {
+                        HorizontalDivider(
+                            color = orb.divider,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- 月ビュー ----------
+
+@Composable
+private fun MonthView(
+    vm: MainViewModel,
+    ui: MainViewModel.UiState,
+    onContextMenu: (Offset?) -> Unit,
+) {
+    val weeks = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month) }
+    Column(Modifier.fillMaxSize()) {
+        WeekdayHeader()
+        // セル高=固定仕様: 1行は最低 105dp. 潰れたらスクロール
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val rowH = maxOf(maxHeight / weeks.size, 105.dp)
+            var gridSize by remember { mutableStateOf(IntSize.Zero) }
+            var gridBounds by remember { mutableStateOf(Rect.Zero) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .onSizeChanged { gridSize = it }
+                    .onGloballyPositioned { gridBounds = it.boundsInRoot() }
+                    .monthGestures(
+                        rows = weeks.size,
+                        size = { gridSize },
+                        rootPos = { gridBounds.topLeft },
+                        onTap = { idx ->
+                            vm.select(idx)
+                            vm.openPaneForSelection()
+                        },
+                        onRange = { range -> vm.selectRange(range.first, range.last) },
+                        onSwipe = { dir -> vm.shiftMonth(dir) },
+                        onMenu = { local -> onContextMenu(gridBounds.topLeft + local) },
+                    ),
+            ) {
+                weeks.forEachIndexed { wi, week ->
+                    Row(Modifier.fillMaxWidth().height(rowH)) {
+                        week.forEachIndexed { col, day ->
+                            val idx = wi * 7 + col
+                            val (cy, cm) = cellMonth(ui.year, ui.month, wi, day.off)
+                            DayCell(
+                                day = day,
+                                col = col,
+                                selected = ui.sel?.contains(idx) == true,
+                                weather = MockData.weatherFor(cy, cm, day.num)?.icon,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 月外セルが属する年月を解決する */
+private fun cellMonth(year: Int, month: Int, wi: Int, off: Boolean): Pair<Int, Int> = when {
+    off && wi == 0 -> if (month == 1) year - 1 to 12 else year to month - 1
+    off -> if (month == 12) year + 1 to 1 else year to month + 1
+    else -> year to month
+}
+
+@Composable
+private fun WeekdayHeader() {
+    Row(Modifier.fillMaxWidth().height(32.dp)) {
+        "日月火水木金土".forEachIndexed { i, w ->
+            Text(
+                text = w.toString(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = when (i) {
+                    0 -> orb.sunday
+                    6 -> orb.saturday
+                    else -> orb.text
+                },
+                modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayCell(
+    day: MockData.Day,
+    col: Int,
+    selected: Boolean,
+    weather: String?,
+    modifier: Modifier = Modifier,
+) {
+    val bgMod = when {
+        selected && !day.off -> Modifier.selCellBg()
+        day.off -> Modifier.background(orb.panel)
+        day.today -> Modifier.background(orb.todayCell)
+        else -> Modifier
+    }
+    Column(
+        modifier
+            .fillMaxHeight()
+            .then(bgMod)
+            .padding(start = 3.dp, top = 2.dp),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            val todaySelected = day.today && selected && !day.off
+            Text(
+                text = day.num.toString(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    todaySelected -> orb.textOnPrimary
+                    col == 0 -> orb.sunday
+                    col == 6 -> orb.saturday
+                    day.today -> orb.todayNum
+                    else -> orb.text
+                },
+                modifier = Modifier
+                    .then(
+                        if (todaySelected) {
+                            Modifier
+                                .background(orb.todayNum, CircleShape)
+                                .padding(horizontal = 6.dp)
+                        } else Modifier,
+                    )
+                    .then(if (day.off) Modifier else Modifier),
+            )
+            if (weather != null) {
+                Fa(
+                    weather,
+                    Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp),
+                    size = 9.sp,
+                    color = orb.textLight,
+                )
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+            day.bars.forEach { bar ->
+                Text(
+                    text = bar.label,
+                    fontSize = 9.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp, end = 2.dp)
+                        .background(Color(bar.color), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
+        }
+    }
+}
+
+// ---------- 月グリッドのジェスチャー ----------
+
+/**
+ * タップ=選択, 500ms 静止長押し=メニュー, 長押し後ドラッグ=範囲選択,
+ * 即横ドラッグ=月移動, 即縦ドラッグ=親スクロールに委譲 (消費しない).
+ */
+private fun Modifier.monthGestures(
+    rows: Int,
+    size: () -> IntSize,
+    rootPos: () -> Offset,
+    onTap: (idx: Int) -> Unit,
+    onRange: (IntRange) -> Unit,
+    onSwipe: (dir: Int) -> Unit,
+    onMenu: (local: Offset) -> Unit,
+): Modifier = pointerInput(rows) {
+    val slop = viewConfiguration.touchSlop
+
+    fun cellOf(p: Offset): Int {
+        val s = size()
+        if (s.width == 0 || s.height == 0) return 0
+        val r = (p.y / (s.height / rows.toFloat())).toInt().coerceIn(0, rows - 1)
+        val c = (p.x / (s.width / 7f)).toInt().coerceIn(0, 6)
+        return r * 7 + c
+    }
+
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val startIdx = cellOf(down.position)
+        var longPressed = false
+        var ranged = false
+
+        // 500ms 静止待ち: スロップ超過で方向決定, タイムアウトで長押し成立
+        val dir = withTimeoutOrNull(500L) {
+            while (true) {
+                val ev = awaitPointerEvent()
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull "up"
+                if (ch.changedToUp()) return@withTimeoutOrNull "up"
+                if (ch.isConsumed) return@withTimeoutOrNull "steal"
+                val dx = ch.position.x - down.position.x
+                val dy = ch.position.y - down.position.y
+                if (abs(dx) > slop || abs(dy) > slop) {
+                    return@withTimeoutOrNull if (abs(dx) > abs(dy)) "h" else "v"
+                }
+            }
+            @Suppress("UNREACHABLE_CODE") ""
+        }
+
+        when (dir) {
+            "up" -> onTap(startIdx)
+            "h" -> {
+                // 横スワイプ → 月移動
+                var last = down.position
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    last = ch.position
+                    if (ch.changedToUp()) break
+                    ch.consume()
+                }
+                val dx = last.x - down.position.x
+                val dy = last.y - down.position.y
+                if (abs(dx) > size().width * 0.3f && abs(dx) > 2 * abs(dy)) {
+                    onSwipe(if (dx < 0) 1 else -1)
+                }
+            }
+            null -> {
+                // 長押し成立: 離したらメニュー, ドラッグしたら範囲選択+メニュー
+                longPressed = true
+                var menuPos = down.position
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    val dx = ch.position.x - down.position.x
+                    val dy = ch.position.y - down.position.y
+                    if (!ranged && (abs(dx) > slop || abs(dy) > slop)) ranged = true
+                    if (ranged) {
+                        val cur = cellOf(ch.position)
+                        onRange(minOf(startIdx, cur)..maxOf(startIdx, cur))
+                        ch.consume()
+                    }
+                    menuPos = ch.position
+                    if (ch.changedToUp()) break
+                }
+                onMenu(menuPos)
+            }
+            // "v"/"steal" は消費せず親スクロールに委譲
+        }
+    }
+}
+
+// ---------- 縦スクロールビュー ----------
+
+@Composable
+private fun VerticalView(
+    vm: MainViewModel,
+    ui: MainViewModel.UiState,
+    onContextMenu: (Offset?) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        WeekdayHeader()
+        repeat(3) { i ->
+            var y = ui.year
+            var m = ui.month + i
+            if (m > 12) { y += (m - 1) / 12; m = (m - 1) % 12 + 1 }
+            Text(
+                "${y}年 ${m}月",
+                fontSize = 13.sp,
+                color = orb.textLight,
+                modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
+            )
+            val weeks = remember(y, m) { MockData.weeksOf(y, m) }
+            Column(Modifier.fillMaxWidth()) {
+                weeks.forEachIndexed { wi, week ->
+                    Row(Modifier.fillMaxWidth().height(70.dp)) {
+                        week.forEachIndexed { col, day ->
+                            val (cy, cm) = cellMonth(y, m, wi, day.off)
+                            DayCell(
+                                day = day,
+                                col = col,
+                                selected = false,
+                                weather = MockData.weatherFor(cy, cm, day.num)?.icon,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- 週ビュー (タイムライン) ----------
+
+@Composable
+private fun WeekView(onNav: (Route) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(34.dp)) {
+            Spacer(Modifier.width(56.dp))
+            "日月火水木金土".forEachIndexed { i, w ->
+                Text(
+                    w.toString(),
+                    fontSize = 13.sp,
+                    color = if (i == 4) orb.primary else orb.text,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        }
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            val hourH = 60.dp
+            val colW = (maxWidth - 56.dp) / 7
+            Box(Modifier.fillMaxWidth().height(24 * hourH)) {
+                for (h in 6..23) {
+                    Text(
+                        "%d:00".format(h),
+                        fontSize = 10.sp,
+                        color = orb.textLight,
+                        modifier = Modifier
+                            .width(48.dp)
+                            .offset(y = hourH * h)
+                            .padding(start = 4.dp),
+                    )
+                    HorizontalDivider(
+                        color = orb.divider,
+                        modifier = Modifier.offset(y = hourH * h + 8.dp),
+                    )
+                }
+                WeekEventBlock(56.dp + colW * 3 + 2.dp, hourH * 10f, colW - 4.dp, hourH * 2f,
+                    Color(MockData.PINK), "定例MTG") { onNav(Route.EventDetail) }
+                WeekEventBlock(56.dp + colW * 4 + 2.dp, hourH * 13f, colW - 4.dp, hourH * 2f,
+                    Color(MockData.TEAL), "顧客打合せ") { onNav(Route.EventDetail) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekEventBlock(
+    x: androidx.compose.ui.unit.Dp,
+    y: androidx.compose.ui.unit.Dp,
+    w: androidx.compose.ui.unit.Dp,
+    h: androidx.compose.ui.unit.Dp,
+    color: Color,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .offset(x = x, y = y)
+            .width(w)
+            .height(h)
+            .background(color, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    ) {
+        Text(label, fontSize = 9.sp, color = Color.White)
+    }
+}
+
+// ---------- 日付ペイン ----------
+
+@Composable
+private fun DatePane(
+    vm: MainViewModel,
+    ui: MainViewModel.UiState,
+    onMenu: (Offset?) -> Unit,
+    onCardMenu: () -> Unit,
+    onNav: (Route) -> Unit,
+) {
+    var paneBounds by remember { mutableStateOf(Rect.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val maxHdp = with(density) { constraints.maxHeight.toDp().value }.toInt()
+        val clampH = (maxHdp * 0.85f).toInt()
+
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(ui.paneH.dp.coerceAtMost(clampH.dp))
+                .background(orb.bg)
+                .padding(bottom = 8.dp)
+                .onGloballyPositioned { paneBounds = it.boundsInRoot() },
+        ) {
+            // ハンドル + タイトル (ドラッグ拡縮, タップで半分/既定, 長押しでメニュー)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .paneGestures(
+                        onDrag = { dy ->
+                            vm.setPaneH(ui.paneH + with(density) { dy.toDp().value }.toInt(), clampH)
+                        },
+                        onDragEnd = { if (ui.paneH < 150) vm.collapsePane() },
+                        onTap = { vm.tapPane(maxHdp) },
+                        onLongPress = { local -> onMenu(paneBounds.topLeft + local) },
+                    ),
+            ) {
+                Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp, 4.dp).background(orb.panel, RoundedCornerShape(2.dp)))
+                }
+                Box(Modifier.fillMaxWidth().height(44.dp)) {
+                    PaneTitle(vm, ui)
+                    FaButton(
+                        "xmark",
+                        onClick = { vm.collapsePane() },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 8.dp)
+                            .size(36.dp),
+                        boxSize = 36.dp,
+                        size = 14.sp,
+                    )
+                }
+            }
+
+            // 天気行 (単日選択時のみ)
+            if (ui.paneBodyVisible) {
+                val sel = ui.sel
+                val weather = if (sel != null && sel.first == sel.last) {
+                    val (y, m, d) = vm.dateOf(sel.first)
+                    MockData.weatherFor(y, m, d)
+                } else null
+                if (weather != null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Fa(weather.icon, size = 12.sp, color = orb.textLight)
+                        Text(
+                            "${weather.text} - ${weather.max}°/${weather.min}°",
+                            fontSize = 11.sp,
+                            color = orb.textLight,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            // 予定カード一覧
+            if (ui.paneBodyVisible) {
+                val events = remember(ui.sel, ui.year, ui.month) { paneEvents(vm, ui) }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
+                ) {
+                    events.forEach { e ->
+                        EventCard(e, onClick = { onNav(Route.EventDetail) }, onMenu = onCardMenu)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaneTitle(vm: MainViewModel, ui: MainViewModel.UiState) {
+    val sel = ui.sel
+    if (sel == null) {
+        Text("", Modifier.fillMaxSize())
+        return
+    }
+    val wdays = "日月火水木金土"
+    val (sy, sm, sd) = vm.dateOf(sel.first)
+    val (ey, em, ed) = vm.dateOf(sel.last)
+    val events = remember(sel, ui.year, ui.month) { paneEvents(vm, ui) }
+    val dateText = if (sel.first == sel.last) {
+        "${sy}年 ${sm}月 ${sd}日 (${wdays[sel.first % 7]})"
+    } else if (sy == ey && sm == em) {
+        "${sm}月 ${sd}日 (${wdays[sel.first % 7]}) - ${ed}日 (${wdays[sel.last % 7]})"
+    } else {
+        "${sm}月 ${sd}日 (${wdays[sel.first % 7]}) - ${em}月 ${ed}日 (${wdays[sel.last % 7]})"
+    }
+    val text = buildAnnotatedString {
+        append("$dateText  ")
+        withStyle(SpanStyle(fontSize = 12.sp)) { append("${events.size}件") }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = orb.text)
+    }
+}
+
+private fun paneEvents(vm: MainViewModel, ui: MainViewModel.UiState): List<MockData.PaneEvent> {
+    val sel = ui.sel ?: return emptyList()
+    return sel.flatMap { i ->
+        val (y, m, d) = vm.dateOf(i)
+        MockData.eventsFor(y, m, d)
+    }.distinctBy { it.title }
+}
+
+@Composable
+private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .height(64.dp)
+            .cardBg()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 時間列: 時刻/終日テキスト, 継続の縦線, 端の矢印を上から順に積む
+        Column(
+            Modifier.width(48.dp).fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            e.parts.forEach { p ->
+                when (p) {
+                    is MockData.TimePart.Text ->
+                        Text(p.value, fontSize = 12.sp, color = orb.text,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    MockData.TimePart.Bar ->
+                        Box(Modifier.size(1.dp, 10.dp).background(orb.textLight))
+                    MockData.TimePart.ArrowUp ->
+                        Fa("arrow-up", size = 9.sp, color = orb.textLight,
+                            modifier = Modifier.height(14.dp))
+                    MockData.TimePart.ArrowDown ->
+                        Fa("arrow-down", size = 9.sp, color = orb.textLight,
+                            modifier = Modifier.height(14.dp))
+                }
+            }
+        }
+        Box(Modifier.colorDot(10.dp, Color(e.color)).padding(end = 0.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(e.title, fontSize = 14.sp, color = orb.text, maxLines = 1)
+            Text(e.sub, fontSize = 10.sp, color = orb.textLight, maxLines = 1)
+        }
+        FaButton("ellipsis-vertical", onClick = onMenu, boxSize = 30.dp, size = 13.sp)
+    }
+}
+
+// ---------- ペインのドラッグ拡縮ジェスチャー ----------
+
+private fun Modifier.paneGestures(
+    onDrag: (dy: Int) -> Unit,
+    onDragEnd: () -> Unit,
+    onTap: () -> Unit,
+    onLongPress: (local: Offset) -> Unit,
+): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        var startH = 0f
+        var dragging = false
+        val res = withTimeoutOrNull(550L) {
+            while (true) {
+                val ev = awaitPointerEvent()
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull "up"
+                if (ch.changedToUp()) return@withTimeoutOrNull "up"
+                val dx = ch.position.x - down.position.x
+                val dy = ch.position.y - down.position.y
+                if (abs(dx) > 8 || abs(dy) > 8) return@withTimeoutOrNull "drag"
+            }
+            @Suppress("UNREACHABLE_CODE") ""
+        }
+        when (res) {
+            "up" -> onTap()
+            "drag" -> {
+                dragging = true
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    ch.consume()
+                    onDrag(((down.position.y - ch.position.y)).toInt())
+                    if (ch.changedToUp()) break
+                }
+                onDragEnd()
+            }
+            null -> onLongPress(down.position)
+        }
+    }
+}
+
+// ---------- 自然言語登録ペイン ----------
+
+@Composable
+private fun QuickPane(vm: MainViewModel, ui: MainViewModel.UiState) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val maxHdp = with(density) { constraints.maxHeight.toDp().value }.toInt()
+        val clampH = (maxHdp * 0.85f).toInt()
+        var input by remember { mutableStateOf("") }
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(ui.quickH.dp.coerceAtMost(clampH.dp))
+                .background(orb.bg)
+                .padding(bottom = 8.dp),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .paneGestures(
+                        onDrag = { dy ->
+                            vm.setQuickH(ui.quickH + with(density) { dy.toDp().value }.toInt(), clampH)
+                        },
+                        onDragEnd = {},
+                        onTap = { vm.tapQuick(maxHdp) },
+                        onLongPress = {},
+                    ),
+            ) {
+                Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp, 4.dp).background(orb.panel, RoundedCornerShape(2.dp)))
+                }
+                Box(Modifier.fillMaxWidth().height(44.dp)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("自然言語で登録", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = orb.text)
+                    }
+                    FaButton(
+                        "xmark",
+                        onClick = { vm.closeQuick() },
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                        boxSize = 36.dp,
+                        size = 14.sp,
+                    )
+                }
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text(
+                    "日時と予定を文章で入力することができます",
+                    fontSize = 12.sp,
+                    color = orb.textLight,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .background(orb.panel, RoundedCornerShape(8.dp)),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = orb.text),
+                        singleLine = true,
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.CenterStart) {
+                                if (input.isEmpty()) Text("明日の15時に歯医者", fontSize = 15.sp, color = orb.textLight)
+                                inner()
+                            }
+                        },
+                    )
+                    Row(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .height(44.dp)
+                            .primaryBg()
+                            .clickable { vm.closeQuick() }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Fa("wand-magic-sparkles", size = 12.sp, color = orb.textOnPrimary)
+                        Text("登録", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            color = orb.textOnPrimary, modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- ドロワー ----------
+
+@Composable
+private fun DrawerContent(
+    ui: MainViewModel.UiState,
+    vm: MainViewModel,
+    onCalListMenu: (List<MenuEntry>) -> Unit,
+    onNav: (Route) -> Unit,
+    showMenu: (List<MenuEntry>, Offset?) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Text(
+            "Orbit カレンダー",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = orb.text,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+
+        // カレンダーリスト
+        Column(Modifier.padding(top = 16.dp).cardBg().padding(12.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { vm.toggleCalList() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("カレンダーリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
+                Fa(if (ui.calListOpen) "chevron-up" else "chevron-right",
+                    Modifier.size(28.dp), size = 12.sp)
+                FaButton("ellipsis-vertical",
+                    onClick = {
+                        showMenu(listOf(
+                            MenuEntry("plus", "カレンダーを作成") { onNav(Route.CalendarCreator) },
+                            MenuEntry("cloud-arrow-down", "他のカレンダーを追加") { onNav(Route.CalendarAdder) },
+                            MenuEntry("eye", "全てを表示") { vm.setAllCalendars(true) },
+                            MenuEntry("eye-slash", "全てを非表示") { vm.setAllCalendars(false) },
+                        ), null)
+                    },
+                    boxSize = 28.dp, size = 14.sp)
+            }
+            if (ui.calListOpen) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    MockData.calendars.forEachIndexed { i, cal ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .height(44.dp)
+                                .fieldBg()
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Fa(
+                                if (ui.calChecked[i]) "square-check" else "square",
+                                Modifier
+                                    .size(22.dp)
+                                    .clickable { vm.setCalChecked(i, !ui.calChecked[i]) },
+                                size = 20.sp,
+                                color = orb.primary,
+                            )
+                            Box(Modifier.padding(horizontal = 10.dp).colorDot(10.dp, Color(cal.color)))
+                            Text(cal.name, fontSize = 14.sp, color = orb.text,
+                                maxLines = 1, modifier = Modifier.weight(1f))
+                            if (cal.shared) {
+                                Fa("users", Modifier.size(22.dp), size = 13.sp)
+                            }
+                            FaButton("ellipsis-vertical",
+                                onClick = {
+                                    showMenu(listOf(
+                                        MenuEntry("gear", "カレンダーの詳細") { onNav(Route.CalendarDetail) },
+                                        MenuEntry("share-nodes", "共有設定") { onNav(Route.SharingConfig) },
+                                        MenuEntry("user-plus", "期間指定の共有") { onNav(Route.ShareManage) },
+                                        MenuEntry("trash", "カレンダーを削除") {},
+                                    ), null)
+                                },
+                                boxSize = 28.dp, size = 14.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // セッションリスト
+        Column(Modifier.padding(top = 16.dp).cardBg().padding(12.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { vm.toggleSession() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("セッションリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
+                Fa(if (ui.sessionOpen) "chevron-up" else "chevron-right",
+                    Modifier.size(28.dp), size = 12.sp)
+                FaButton("ellipsis-vertical",
+                    onClick = {
+                        showMenu(listOf(MenuEntry("trash", "全て削除") {}), null)
+                    },
+                    boxSize = 28.dp, size = 14.sp)
+            }
+            if (ui.sessionOpen) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        var q by remember { mutableStateOf("") }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = q,
+                            onValueChange = { q = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .background(orb.panel, RoundedCornerShape(8.dp)),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = orb.text),
+                            singleLine = true,
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.CenterStart) {
+                                    if (q.isEmpty()) Text("カレンダーを検索...", fontSize = 13.sp, color = orb.textLight)
+                                    inner()
+                                }
+                            },
+                        )
+                        Row(
+                            Modifier
+                                .padding(start = 8.dp)
+                                .height(38.dp)
+                                .background(orb.panel, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Fa("cloud-arrow-down", size = 11.sp)
+                            Text("追加", fontSize = 12.sp, color = orb.text,
+                                modifier = Modifier.padding(start = 5.dp))
+                        }
+                    }
+                    Text(
+                        "表示するカレンダーはありません",
+                        fontSize = 12.sp,
+                        color = orb.textLight,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}

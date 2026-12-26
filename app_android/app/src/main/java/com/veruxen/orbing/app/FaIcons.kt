@@ -1,29 +1,15 @@
 package com.veruxen.orbing.app
 
-import android.content.Context
-import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
-
 /**
  * FontAwesome Free 6.7.2 のグリフマップ.
  * フォントは res/font 配下の OTF を使い, アイコン名から Private Use Area の文字を返す.
  */
 object FaIcons {
 
-    private var solid: Typeface? = null
-    private var regular: Typeface? = null
-    private var brands: Typeface? = null
-
-    fun typeface(context: Context, style: Style = Style.SOLID): Typeface = when (style) {
-        Style.SOLID -> solid ?: ResourcesCompat.getFont(context, R.font.fa_solid_900)!!.also { solid = it }
-        Style.REGULAR -> regular ?: ResourcesCompat.getFont(context, R.font.fa_regular_400)!!.also { regular = it }
-        Style.BRANDS -> brands ?: ResourcesCompat.getFont(context, R.font.fa_brands_400)!!.also { brands = it }
-    }
-
     enum class Style { SOLID, REGULAR, BRANDS }
 
     /** アイコン名から表示用文字列を返す. 未知の名前は question を返す. */
-    fun char(name: String): String = MAP[name]?.toString() ?: "\uf128"
+    fun char(name: String): String = MAP[name]?.toString() ?: ""
 
     val MAP: Map<String, Char> = mapOf(
         "align-left" to '',

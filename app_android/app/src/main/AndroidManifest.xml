@@ -19,17 +19,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity android:name=".EventDetailActivity" android:exported="false" />
-        <activity android:name=".EventFormActivity" android:exported="false" />
-        <activity android:name=".TemplateListActivity" android:exported="false" />
-        <activity android:name=".EventSearchActivity" android:exported="false" />
-        <activity android:name=".CalendarDetailActivity" android:exported="false" />
-        <activity android:name=".SharingConfigActivity" android:exported="false" />
-        <activity android:name=".ShareManageActivity" android:exported="false" />
-        <activity android:name=".CalendarCreatorActivity" android:exported="false" />
-        <activity android:name=".CalendarAdderActivity" android:exported="false" />
-        <activity android:name=".ConfigActivity" android:exported="false" />
-        <activity android:name=".SetAlarmsActivity" android:exported="false" />
     </application>
 </manifest>

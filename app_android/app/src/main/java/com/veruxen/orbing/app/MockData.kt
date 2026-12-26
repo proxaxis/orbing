@@ -198,8 +198,13 @@ object MockData {
    */
   fun eventsFor(y: Int, m: Int, d: Int): List<PaneEvent> {
     val day = Triple(y, m, d)
-    return events
-      .filter { cmpDay(it.start, day) <= 0 && cmpDay(day, it.end) <= 0 }
+    val covering = events.filter { cmpDay(it.start, day) <= 0 && cmpDay(day, it.end) <= 0 }
+    val barOnly =
+      (barMap[day] ?: emptyList())
+        // バーのラベルは省略形なので前方一致で重複を除外する
+        .filter { bar -> covering.none { it.title.startsWith(bar.label) } }
+        .map { bar -> PaneEvent(listOf(TimePart.Text("終日")), bar.color, bar.label, "") }
+    return covering
       .map { e ->
         val first = cmpDay(day, e.start) == 0
         val last = cmpDay(day, e.end) == 0
@@ -219,7 +224,7 @@ object MockData {
             else listOf(TimePart.Bar, TimePart.Text("終日"), TimePart.Bar)
           }
         PaneEvent(parts, e.color, e.title, e.sub)
-      }
+      } + barOnly
   }
 
   /** 今日を含む向こう7日分のモック予報 (実アプリは Open-Meteo から取得) */
