@@ -280,6 +280,10 @@ private fun MenuOverlay(spec: MenuSpec, onDismiss: () -> Unit) {
 
 // ---------- 月ビュー ----------
 
+// セル内メトリクス: バーは固定高, セル高は "ヘッダー + バー x 最大表示数" で決まる
+private val DAY_HEADER_H = 30.dp
+private val BAR_PITCH = 10.dp
+
 @Composable
 private fun MonthView(
     vm: MainViewModel,
@@ -289,70 +293,68 @@ private fun MonthView(
 ) {
     Column(Modifier.fillMaxSize()) {
         WeekdayHeader()
-        // セル高=固定仕様: 1行は最低 105dp. 潰れたらスクロール
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
-            val rowH = maxOf(maxHeight / weekCount, 105.dp)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                // 月送りは横スライドで遷移
-                AnimatedContent(
-                    targetState = ui.year to ui.month,
-                    transitionSpec = {
-                        val fwd = targetState.first * 12 + targetState.second >
-                            initialState.first * 12 + initialState.second
-                        val spec = tween<IntOffset>(220)
-                        (slideInHorizontally(spec) { if (fwd) it else -it } + fadeIn(tween(220)))
-                            .togetherWith(
-                                slideOutHorizontally(spec) { if (fwd) -it else it } + fadeOut(tween(220))
-                            )
-                    },
-                    label = "monthGrid",
-                    modifier = Modifier.fillMaxWidth(),
-                ) { (y, m) ->
-                    val weeks = remember(y, m) { MockData.weeksOf(y, m) }
-                    var gridSize by remember { mutableStateOf(IntSize.Zero) }
-                    var gridBounds by remember { mutableStateOf(Rect.Zero) }
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { gridSize = it }
-                            .onGloballyPositioned { gridBounds = it.boundsInRoot() }
-                            .monthGestures(
-                                rows = weeks.size,
-                                size = { gridSize },
-                                rootPos = { gridBounds.topLeft },
-                                onTap = { idx ->
-                                    vm.select(idx)
-                                    vm.openPaneForSelection()
-                                },
-                                onRange = { range -> vm.selectRange(range.first, range.last) },
-                                onSwipe = { dir -> vm.shiftMonth(dir) },
-                                onMenu = { local -> onContextMenu(gridBounds.topLeft + local) },
-                            ),
-                    ) {
-                        weeks.forEachIndexed { wi, week ->
-                            Row(Modifier.fillMaxWidth().height(rowH)) {
-                                week.forEachIndexed { col, day ->
-                                    val idx = wi * 7 + col
-                                    val (cy, cm) = cellMonth(y, m, wi, day.off)
-                                    DayCell(
-                                        day = day,
-                                        col = col,
-                                        selected = if (y == ui.year && m == ui.month) {
-                                            ui.sel?.contains(idx) == true
-                                        } else false,
-                                        weather = MockData.weatherFor(cy, cm, day.num)?.icon,
-                                        maxBars = ui.maxBars,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+        // セル高は "日付ヘッダー + 最大表示数本分のバー" で決める (バー高は固定).
+        // 画面に収まらない時だけスクロール
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            val rowH = DAY_HEADER_H + BAR_PITCH * ui.maxBars
+            // 月送りは横スライドで遷移
+            AnimatedContent(
+                targetState = ui.year to ui.month,
+                transitionSpec = {
+                    val fwd = targetState.first * 12 + targetState.second >
+                        initialState.first * 12 + initialState.second
+                    val spec = tween<IntOffset>(220)
+                    (slideInHorizontally(spec) { if (fwd) it else -it } + fadeIn(tween(220)))
+                        .togetherWith(
+                            slideOutHorizontally(spec) { if (fwd) -it else it } + fadeOut(tween(220))
+                        )
+                },
+                label = "monthGrid",
+                modifier = Modifier.fillMaxWidth(),
+            ) { (y, m) ->
+                val weeks = remember(y, m) { MockData.weeksOf(y, m) }
+                var gridSize by remember { mutableStateOf(IntSize.Zero) }
+                var gridBounds by remember { mutableStateOf(Rect.Zero) }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { gridSize = it }
+                        .onGloballyPositioned { gridBounds = it.boundsInRoot() }
+                        .monthGestures(
+                            rows = weeks.size,
+                            size = { gridSize },
+                            rootPos = { gridBounds.topLeft },
+                            onTap = { idx ->
+                                vm.select(idx)
+                                vm.openPaneForSelection()
+                            },
+                            onRange = { range -> vm.selectRange(range.first, range.last) },
+                            onSwipe = { dir -> vm.shiftMonth(dir) },
+                            onMenu = { local -> onContextMenu(gridBounds.topLeft + local) },
+                        ),
+                ) {
+                    weeks.forEachIndexed { wi, week ->
+                        Row(Modifier.fillMaxWidth().height(rowH)) {
+                            week.forEachIndexed { col, day ->
+                                val idx = wi * 7 + col
+                                val (cy, cm) = cellMonth(y, m, wi, day.off)
+                                DayCell(
+                                    day = day,
+                                    col = col,
+                                    selected = if (y == ui.year && m == ui.month) {
+                                        ui.sel?.contains(idx) == true
+                                    } else false,
+                                    weather = MockData.weatherFor(cy, cm, day.num)?.icon,
+                                    maxBars = ui.maxBars,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
                 }
-                // ペインの下に隠れる分をスクロールで見られるよう底上げ
-                Spacer(Modifier.height(dockH.dp))
             }
+            // ペインの下に隠れる分をスクロールで見られるよう底上げ
+            Spacer(Modifier.height(dockH.dp))
         }
     }
 }
@@ -441,40 +443,37 @@ private fun DayCell(
                 }
             }
         }
-        // バー領域: 残りのセル高さを最大表示数で等分してちょうど満杯にする
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 3.dp)) {
-            val barH = maxHeight / maxBars
-            Column(Modifier.fillMaxWidth()) {
-                day.bars.take(maxBars).forEach { bar ->
-                    // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
-                    val shape = when {
-                        bar.contL && bar.contR -> RectangleShape
-                        bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
-                        bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
-                        else -> RoundedCornerShape(2.dp)
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                top = 0.5.dp,
-                                start = if (bar.contL) 0.dp else 3.dp,
-                                end = if (bar.contR) 0.dp else 2.dp,
-                            )
-                            .height(barH - 0.5.dp)
-                            .background(Color(bar.color), shape)
-                            .padding(horizontal = 3.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(
-                            text = bar.label,
-                            fontSize = 8.sp,
-                            lineHeight = 9.sp,
-                            // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
-                            color = if (bar.showLabel) Color.White else Color.Transparent,
-                            maxLines = 1,
+        // バー領域: バー高は固定. セル高側で最大表示数を調整する
+        Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+            day.bars.take(maxBars).forEach { bar ->
+                // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
+                val shape = when {
+                    bar.contL && bar.contR -> RectangleShape
+                    bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
+                    bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
+                    else -> RoundedCornerShape(2.dp)
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = 0.5.dp,
+                            start = if (bar.contL) 0.dp else 3.dp,
+                            end = if (bar.contR) 0.dp else 2.dp,
                         )
-                    }
+                        .height(BAR_PITCH - 0.5.dp)
+                        .background(Color(bar.color), shape)
+                        .padding(horizontal = 3.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = bar.label,
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
+                        color = if (bar.showLabel) Color.White else Color.Transparent,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -627,16 +626,19 @@ private fun DatePane(
                 }
                 Box(Modifier.fillMaxWidth().height(44.dp)) {
                     PaneTitle(vm, ui)
-                    FaButton(
-                        "xmark",
-                        onClick = { vm.collapsePane() },
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 8.dp)
-                            .size(36.dp),
-                        boxSize = 36.dp,
-                        size = 14.sp,
-                    )
+                    // 最小化 (タイトル帯のみ) の時は閉じる先がないのでバツを出さない
+                    if (ui.paneBodyVisible) {
+                        FaButton(
+                            "xmark",
+                            onClick = { vm.collapsePane() },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 8.dp)
+                                .size(36.dp),
+                            boxSize = 36.dp,
+                            size = 14.sp,
+                        )
+                    }
                 }
             }
 
