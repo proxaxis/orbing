@@ -1,5 +1,12 @@
 package com.veruxen.orbing.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -110,6 +117,8 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        // グリッドの右スワイプ (前月移動) と誤認しないよう, 開いている時だけスワイプを有効化
+        gesturesEnabled = drawerState.isOpen,
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = orb.bg,
@@ -154,14 +163,14 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                     FaButton("ellipsis-vertical", onClick = ::viewMenu)
                 }
 
-                // ビュー領域 (ペイン分だけ下端を押し上げる)
+                // ビュー領域. ペインはオーバーレイなので下端は押し上げない
+                // (ドラッグ毎にグリッド全体がリレイアウトされてちらつくため)
                 Box(
                     Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .padding(bottom = dockH.dp),
+                        .fillMaxWidth(),
                 ) {
-                    MonthView(vm, ui, dayContextMenu)
+                    MonthView(vm, ui, dockH, dayContextMenu)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -273,50 +282,73 @@ private fun MenuOverlay(spec: MenuSpec, onDismiss: () -> Unit) {
 private fun MonthView(
     vm: MainViewModel,
     ui: MainViewModel.UiState,
+    dockH: Int,
     onContextMenu: (Offset?) -> Unit,
 ) {
-    val weeks = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month) }
     Column(Modifier.fillMaxSize()) {
         WeekdayHeader()
         // セル高=固定仕様: 1行は最低 105dp. 潰れたらスクロール
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val rowH = maxOf(maxHeight / weeks.size, 105.dp)
-            var gridSize by remember { mutableStateOf(IntSize.Zero) }
-            var gridBounds by remember { mutableStateOf(Rect.Zero) }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .onSizeChanged { gridSize = it }
-                    .onGloballyPositioned { gridBounds = it.boundsInRoot() }
-                    .monthGestures(
-                        rows = weeks.size,
-                        size = { gridSize },
-                        rootPos = { gridBounds.topLeft },
-                        onTap = { idx ->
-                            vm.select(idx)
-                            vm.openPaneForSelection()
-                        },
-                        onRange = { range -> vm.selectRange(range.first, range.last) },
-                        onSwipe = { dir -> vm.shiftMonth(dir) },
-                        onMenu = { local -> onContextMenu(gridBounds.topLeft + local) },
-                    ),
-            ) {
-                weeks.forEachIndexed { wi, week ->
-                    Row(Modifier.fillMaxWidth().height(rowH)) {
-                        week.forEachIndexed { col, day ->
-                            val idx = wi * 7 + col
-                            val (cy, cm) = cellMonth(ui.year, ui.month, wi, day.off)
-                            DayCell(
-                                day = day,
-                                col = col,
-                                selected = ui.sel?.contains(idx) == true,
-                                weather = MockData.weatherFor(cy, cm, day.num)?.icon,
-                                modifier = Modifier.weight(1f),
+            val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
+            val rowH = maxOf(maxHeight / weekCount, 105.dp)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                // 月送りは横スライドで遷移
+                AnimatedContent(
+                    targetState = ui.year to ui.month,
+                    transitionSpec = {
+                        val fwd = targetState.first * 12 + targetState.second >
+                            initialState.first * 12 + initialState.second
+                        val spec = tween<IntOffset>(220)
+                        (slideInHorizontally(spec) { if (fwd) it else -it } + fadeIn(tween(220)))
+                            .togetherWith(
+                                slideOutHorizontally(spec) { if (fwd) -it else it } + fadeOut(tween(220))
                             )
+                    },
+                    label = "monthGrid",
+                    modifier = Modifier.fillMaxWidth(),
+                ) { (y, m) ->
+                    val weeks = remember(y, m) { MockData.weeksOf(y, m) }
+                    var gridSize by remember { mutableStateOf(IntSize.Zero) }
+                    var gridBounds by remember { mutableStateOf(Rect.Zero) }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { gridSize = it }
+                            .onGloballyPositioned { gridBounds = it.boundsInRoot() }
+                            .monthGestures(
+                                rows = weeks.size,
+                                size = { gridSize },
+                                rootPos = { gridBounds.topLeft },
+                                onTap = { idx ->
+                                    vm.select(idx)
+                                    vm.openPaneForSelection()
+                                },
+                                onRange = { range -> vm.selectRange(range.first, range.last) },
+                                onSwipe = { dir -> vm.shiftMonth(dir) },
+                                onMenu = { local -> onContextMenu(gridBounds.topLeft + local) },
+                            ),
+                    ) {
+                        weeks.forEachIndexed { wi, week ->
+                            Row(Modifier.fillMaxWidth().height(rowH)) {
+                                week.forEachIndexed { col, day ->
+                                    val idx = wi * 7 + col
+                                    val (cy, cm) = cellMonth(y, m, wi, day.off)
+                                    DayCell(
+                                        day = day,
+                                        col = col,
+                                        selected = if (y == ui.year && m == ui.month) {
+                                            ui.sel?.contains(idx) == true
+                                        } else false,
+                                        weather = MockData.weatherFor(cy, cm, day.num)?.icon,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                // ペインの下に隠れる分をスクロールで見られるよう底上げ
+                Spacer(Modifier.height(dockH.dp))
             }
         }
     }
@@ -682,7 +714,9 @@ private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: () -> 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(e.title, fontSize = 14.sp, color = orb.text, maxLines = 1)
-            Text(e.sub, fontSize = 10.sp, color = orb.textLight, maxLines = 1)
+            if (e.sub.isNotEmpty()) {
+                Text(e.sub, fontSize = 10.sp, color = orb.textLight, maxLines = 1)
+            }
         }
         FaButton("ellipsis-vertical", onClick = onMenu, boxSize = 30.dp, size = 13.sp)
     }
