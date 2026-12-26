@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
                         setPadding(4.dp(), 10.dp(), 0, 4.dp())
                     }
                     grid.addView(label)
-                    buildMonth(grid, MockData.weeksOf(y, m), weeksHeight = false)
+                    buildMonth(grid, MockData.weeksOf(y, m), weeksHeight = false, ym = y to m)
                 }
             }
             Mode.WEEK -> {
@@ -260,8 +260,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 週×7列のセルグリッドを構築する */
-    private fun buildMonth(grid: LinearLayout, weeks: List<List<MockData.Day>>, weeksHeight: Boolean = true) {
+    /** 週×7列のセルグリッドを構築する. ym はそのグリッドが表す年月 (月外セルの天気解決に使う) */
+    private fun buildMonth(
+        grid: LinearLayout,
+        weeks: List<List<MockData.Day>>,
+        weeksHeight: Boolean = true,
+        ym: Pair<Int, Int> = curYear to curMonth,
+    ) {
         val inflater = LayoutInflater.from(this)
         if (weeksHeight) {
             // セル高=固定の仕様: 1行は最低 105dp (実アプリの --calendar-cell-min-height 相当).
@@ -300,6 +305,18 @@ class MainActivity : AppCompatActivity() {
                 else if (col == 6) num.setTextColor(Color.parseColor("#3B6BD6"))
                 else if (day.today) num.setTextColor(Color.parseColor("#3FA45B"))
                 if (day.off) num.alpha = 0.4f
+
+                // セル右上の天気アイコン (予報範囲内の日付のみ)
+                val (gy, gm) = ym
+                val (cy, cm) = when {
+                    day.off && wi == 0 -> if (gm == 1) gy - 1 to 12 else gy to gm - 1
+                    day.off -> if (gm == 12) gy + 1 to 1 else gy to gm + 1
+                    else -> gy to gm
+                }
+                val weather = MockData.weatherFor(cy, cm, day.num)
+                val wv = cell.findViewById<FAIconView>(R.id.dayWeather)
+                wv.visibility = if (weather != null) View.VISIBLE else View.GONE
+                if (weather != null) wv.setIcon(weather.icon)
 
                 val bars = cell.findViewById<LinearLayout>(R.id.bars)
                 for (bar in day.bars) {
