@@ -592,9 +592,8 @@ private fun DatePane(
                 Modifier
                     .fillMaxWidth()
                     .paneGestures(
-                        onDrag = { dy ->
-                            vm.dragPane(with(density) { dy.toDp().value }.toInt(), clampH)
-                        },
+                        currentH = { vm.ui.value.paneH },
+                        onDrag = { h -> vm.setPaneH(h, clampH) },
                         onDragEnd = { vm.settlePane() },
                         onTap = { vm.tapPane(maxHdp) },
                         onLongPress = { local -> onMenu(paneBounds.topLeft + local) },
@@ -744,8 +743,15 @@ private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: () -> 
 
 // ---------- ペインのドラッグ拡縮ジェスチャー ----------
 
+/**
+ * ドラッグ中のペイン高さは「下端(固定) - 指のy」を直接計算する.
+ * 指に追従してヘッダー自体も上に動くため, ノードローカル座標の増分を積算すると
+ * ノードの移動量分だけ相殺されて半速になる. 現在の高さとローカルyから逆算すれば
+ * ノード移動の影響を受けない.
+ */
 private fun Modifier.paneGestures(
-    onDrag: (dy: Int) -> Unit,
+    currentH: () -> Int,
+    onDrag: (targetH: Int) -> Unit,
     onDragEnd: () -> Unit,
     onTap: () -> Unit,
     onLongPress: (local: Offset) -> Unit,
@@ -766,13 +772,15 @@ private fun Modifier.paneGestures(
         when (res) {
             "up" -> onTap()
             "drag" -> {
-                var prevY = down.position.y
+                // つかんだ位置 (ペイン上端からの距離). ドラッグ中このオフセットを保つ
+                val grabDp = down.position.y.toDp().value
                 while (true) {
                     val ev = awaitPointerEvent()
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     ch.consume()
-                    onDrag((prevY - ch.position.y).toInt())
-                    prevY = ch.position.y
+                    // ペイン下端から指までの高さ = 現在の高さ - 上端から指までの距離 + つかみ位置
+                    val target = currentH() - ch.position.y.toDp().value + grabDp
+                    onDrag(target.toInt())
                     if (ch.changedToUp()) break
                 }
                 onDragEnd()
@@ -803,9 +811,8 @@ private fun QuickPane(vm: MainViewModel, ui: MainViewModel.UiState) {
                 Modifier
                     .fillMaxWidth()
                     .paneGestures(
-                        onDrag = { dy ->
-                            vm.dragQuick(with(density) { dy.toDp().value }.toInt(), clampH)
-                        },
+                        currentH = { vm.ui.value.quickH },
+                        onDrag = { h -> vm.setQuickH(h, clampH) },
                         onDragEnd = {},
                         onTap = { vm.tapQuick(maxHdp) },
                         onLongPress = {},

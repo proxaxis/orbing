@@ -94,9 +94,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(paneH = h.coerceIn(84, maxH)) }
     }
 
-    /** ドラッグの増分を現在の高さに足す (コールバック内の古いスナップショットを読まない) */
-    fun dragPane(dyDp: Int, maxH: Int) = setPaneH(_ui.value.paneH + dyDp, maxH)
-
     /** ドラッグ終了時: 十分開いていなければ最小化に戻す */
     fun settlePane() {
         if (_ui.value.paneH < 150) collapsePane()
@@ -122,8 +119,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuickH(h: Int, maxH: Int) {
         _ui.update { it.copy(quickH = h.coerceIn(84, maxH)) }
     }
-
-    fun dragQuick(dyDp: Int, maxH: Int) = setQuickH(_ui.value.quickH + dyDp, maxH)
 
     fun tapQuick(maxH: Int) {
         _ui.update {
