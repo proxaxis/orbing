@@ -439,37 +439,39 @@ private fun DayCell(
             }
         }
         Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-            day.bars.take(3).forEach { bar ->
+            day.bars.take(6).forEach { bar ->
                 // 続く側はセル端まで伸ばし角丸をなくして隣のバーと繋げる
                 val shape = when {
                     bar.contL && bar.contR -> RectangleShape
-                    bar.contL -> RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)
-                    bar.contR -> RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
-                    else -> RoundedCornerShape(3.dp)
+                    bar.contL -> RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
+                    bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
+                    else -> RoundedCornerShape(2.dp)
                 }
                 Text(
                     text = bar.label,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
+                    // 既定の行高はフォントパディング込みで大きすぎるので詰める (6スタック用)
+                    lineHeight = 9.sp,
                     // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
                     color = if (bar.showLabel) Color.White else Color.Transparent,
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            top = 1.dp,
+                            top = 0.5.dp,
                             start = if (bar.contL) 0.dp else 3.dp,
                             end = if (bar.contR) 0.dp else 2.dp,
                         )
                         .background(Color(bar.color), shape)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                        .padding(horizontal = 3.dp, vertical = 0.5.dp),
                 )
             }
-            if (day.bars.size > 3) {
+            if (day.bars.size > 6) {
                 Text(
-                    text = "+${day.bars.size - 3}件",
+                    text = "+${day.bars.size - 6}件",
                     fontSize = 8.sp,
                     color = orb.textLight,
-                    modifier = Modifier.padding(top = 1.dp, start = 4.dp),
+                    modifier = Modifier.padding(top = 0.5.dp, start = 4.dp),
                 )
             }
         }
