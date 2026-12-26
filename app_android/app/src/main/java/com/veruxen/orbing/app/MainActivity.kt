@@ -576,6 +576,7 @@ class MainActivity : AppCompatActivity() {
                             TextView(this).apply {
                                 text = p.value
                                 textSize = 12f
+                                gravity = Gravity.CENTER
                                 setTextColor(Color.parseColor("#1B1B1B"))
                             }
                         MockData.TimePart.Bar ->
