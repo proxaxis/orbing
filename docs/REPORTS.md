@@ -138,3 +138,4 @@ YYYY-MM-DD | <commit> | 概要
 ## 2026-12-26 (ebbff36) app_android を Jetpack Compose + M3 に全面書き換え (Nav3/ViewModel/DataStore, 旧XML・Activity削除)
 ## 2026-12-26 (3f21b66) app_android の TL・縦スクロール表示を削除し月表示のみに
 ## 2026-12-26 (2f853af) 月表示: ドロワー誤開き防止/月送りアニメーション/ペインドラッグのちらつき修正/カード中央揃え
+## 2026-12-26 (5530d50) 日付選択時にペインが自動で上がらないよう修正
