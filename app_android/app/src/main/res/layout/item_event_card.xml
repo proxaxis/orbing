@@ -10,25 +10,11 @@
     android:paddingHorizontal="12dp">
 
     <LinearLayout
-        android:layout_width="64dp"
+        android:id="@+id/cardTimeCol"
+        android:layout_width="48dp"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/cardTime1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="#1B1B1B" />
-
-        <TextView
-            android:id="@+id/cardTime2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="#1B1B1B" />
-    </LinearLayout>
+        android:gravity="center_horizontal" />
 
     <View
         android:id="@+id/cardDot"

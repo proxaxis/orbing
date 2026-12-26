@@ -535,10 +535,18 @@ class MainActivity : AppCompatActivity() {
         val (sDay, sy, sm) = dateOf(loIdx)
         val (eDay, ey, em) = dateOf(hiIdx)
 
-        val events = if (loIdx == hiIdx && !sDay.off && Triple(sy, sm, sDay.num) == MockData.MOCK_TODAY) MockData.paneEvents
-            else (loIdx..hiIdx).flatMap { i ->
-                dateOf(i).first.bars.map { MockData.PaneEvent("終日", "", it.color, it.label, "") }
-            }
+        val events = (loIdx..hiIdx).flatMap { i ->
+                val (d, y, m) = dateOf(i)
+                MockData.eventsFor(y, m, d.num)
+            }.distinctBy { it.title }
+
+        // 天気は単日選択時のみ (実アプリの DateEventsView の day-weather 行に相当)
+        val weather = if (loIdx == hiIdx) MockData.weatherFor(sy, sm, sDay.num) else null
+        binding.paneWeather.visibility = if (weather != null) View.VISIBLE else View.GONE
+        if (weather != null) {
+            binding.paneWeatherIcon.setIcon(weather.icon)
+            binding.paneWeatherText.text = "${weather.text} - ${weather.max}°/${weather.min}°"
+        }
 
         val dateText = if (loIdx == hiIdx) {
             "${sy}年 ${sm}月 ${sDay.num}日 (${wdays[loIdx % 7]})"
@@ -559,8 +567,36 @@ class MainActivity : AppCompatActivity() {
         binding.paneCards.removeAllViews()
         for (e in events) {
             val card = inflater.inflate(R.layout.item_event_card, binding.paneCards, false)
-            card.findViewById<TextView>(R.id.cardTime1).text = e.time1
-            card.findViewById<TextView>(R.id.cardTime2).text = e.time2
+            // 時間列: 時刻/終日テキスト, 継続の縦線, 端の矢印を上から順に積む
+            val col = card.findViewById<LinearLayout>(R.id.cardTimeCol)
+            for (p in e.parts) {
+                val v: View =
+                    when (p) {
+                        is MockData.TimePart.Text ->
+                            TextView(this).apply {
+                                text = p.value
+                                textSize = 12f
+                                setTextColor(Color.parseColor("#1B1B1B"))
+                            }
+                        MockData.TimePart.Bar ->
+                            View(this).apply {
+                                layoutParams = LinearLayout.LayoutParams(1.dp(), 10.dp())
+                                setBackgroundColor(Color.parseColor("#8A8F98"))
+                            }
+                        MockData.TimePart.ArrowUp,
+                        MockData.TimePart.ArrowDown,
+                        ->
+                            FAIconView(this).apply {
+                                setIcon(if (p == MockData.TimePart.ArrowUp) "arrow-up" else "arrow-down")
+                                textSize = 9f
+                                setTextColor(Color.parseColor("#8A8F98"))
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.WRAP_CONTENT, 14.dp(),
+                                )
+                            }
+                    }
+                col.addView(v)
+            }
             card.findViewById<View>(R.id.cardDot).backgroundTintList =
                 android.content.res.ColorStateList.valueOf(e.color)
             card.findViewById<TextView>(R.id.cardTitle).text = e.title

@@ -153,6 +153,30 @@
                     app:faIcon="xmark" />
             </FrameLayout>
 
+            <LinearLayout
+                android:id="@+id/paneWeather"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:visibility="gone">
+
+                <com.veruxen.orbing.app.FAIconView
+                    android:id="@+id/paneWeatherIcon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="12sp"
+                    android:textColor="#8A8F98" />
+
+                <TextView
+                    android:id="@+id/paneWeatherText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textSize="11sp"
+                    android:textColor="#8A8F98" />
+            </LinearLayout>
+
             <ScrollView
                 android:id="@+id/paneScroll"
                 android:layout_width="match_parent"

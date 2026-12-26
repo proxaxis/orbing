@@ -25,13 +25,34 @@ object MockData {
     val bars: List<Bar>,
   )
 
+  /** 時間列のパーツ (実アプリ DateEventsViewEventCard の timeParts に相当) */
+  sealed interface TimePart {
+    data class Text(val value: String) : TimePart
+    object Bar : TimePart
+    object ArrowUp : TimePart
+    object ArrowDown : TimePart
+  }
+
   data class PaneEvent(
-    val time1: String,
-    val time2: String,
+    val parts: List<TimePart>,
     val color: Int,
     val title: String,
     val sub: String,
   )
+
+  /** ペイン表示用モックイベント. end は表示上の最終日 (終日の排他終端は解消済み) */
+  data class MockEvent(
+    val title: String,
+    val sub: String,
+    val color: Int,
+    val start: Triple<Int, Int, Int>,
+    val end: Triple<Int, Int, Int>,
+    val allDay: Boolean,
+    val startTime: String = "",
+    val endTime: String = "",
+  )
+
+  data class Weather(val icon: String, val text: String, val max: Int, val min: Int)
 
   val BROWN = Color.parseColor("#9C6B57")
   val TEAL = Color.parseColor("#7FCDCD")
@@ -153,14 +174,74 @@ object MockData {
     return cells.chunked(7)
   }
 
-  val paneEvents =
+  private fun cmpDay(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int =
+    compareValuesBy(a, b, { it.first }, { it.second }, { it.third })
+
+  /** モックイベント一覧. 時間列パーツは選択日との位置関係で組み立てる */
+  private val events =
     listOf(
-      PaneEvent("終日", "", GREEN, "クリスマス", "祭日を非表示にするには、Google カ…"),
-      PaneEvent("15:00", "17:00", BROWN, "オフィスクリーニング・大掃除", "フロア大掃除・書類整理・ゴミ廃棄"),
-      PaneEvent("18:00", "19:00", TEAL, "う", ""),
-      PaneEvent("19:30", "20:30", PINK, "🍰 proxa", ""),
-      PaneEvent("21:00", "22:00", BROWN, "年末タスク棚卸し", "来年の計画メモ"),
+      MockEvent("クリスマス", "祭日を非表示にするには、Google カ…", GREEN, Triple(2026, 12, 25), Triple(2026, 12, 25), true),
+      // 終日・複数日: 初日=↑|終日|線, 中日=線|終日|線, 最終日=線|終日|↓
+      MockEvent("年末年始休暇", "", TEAL, Triple(2026, 12, 23), Triple(2026, 12, 27), true),
+      // 時間指定・日またぎ: 初日=↑|開始|線, 中日=線|終日|線, 最終日=線|終了|↓
+      MockEvent("出張 (大阪)", "新幹線 + ホテル2泊", BROWN, Triple(2026, 12, 24), Triple(2026, 12, 26), false, "19:00", "10:00"),
+      MockEvent("オフィスクリーニング・大掃除", "フロア大掃除・書類整理・ゴミ廃棄", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "15:00", "17:00"),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "18:00", "19:00"),
+      MockEvent("🍰 proxa", "", PINK, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "19:30", "20:30"),
+      MockEvent("年末タスク棚卸し", "来年の計画メモ", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "21:00", "22:00"),
     )
+
+  /**
+   * 指定日に表示する予定カードを返す.
+   * 終日: 継続側を縦線, 開始日の上に上矢印, 終了日の下に下矢印.
+   * 時間指定の日またぎ: 継続側は終日と同じく縦線.
+   */
+  fun eventsFor(y: Int, m: Int, d: Int): List<PaneEvent> {
+    val day = Triple(y, m, d)
+    return events
+      .filter { cmpDay(it.start, day) <= 0 && cmpDay(day, it.end) <= 0 }
+      .map { e ->
+        val first = cmpDay(day, e.start) == 0
+        val last = cmpDay(day, e.end) == 0
+        val parts =
+          if (e.allDay) {
+            if (first && last) listOf(TimePart.Text("終日"))
+            else
+              listOf(
+                if (first) TimePart.ArrowUp else TimePart.Bar,
+                TimePart.Text("終日"),
+                if (last) TimePart.ArrowDown else TimePart.Bar,
+              )
+          } else {
+            if (first && last) listOf(TimePart.Text(e.startTime), TimePart.Text(e.endTime))
+            else if (first) listOf(TimePart.ArrowUp, TimePart.Text(e.startTime), TimePart.Bar)
+            else if (last) listOf(TimePart.Bar, TimePart.Text(e.endTime), TimePart.ArrowDown)
+            else listOf(TimePart.Bar, TimePart.Text("終日"), TimePart.Bar)
+          }
+        PaneEvent(parts, e.color, e.title, e.sub)
+      }
+  }
+
+  /** 今日を含む向こう7日分のモック予報 (実アプリは Open-Meteo から取得) */
+  private val weatherForecast =
+    listOf(
+      Weather("sun", "快晴", 12, 2),
+      Weather("cloud-sun", "晴れ時々曇り", 11, 3),
+      Weather("cloud", "曇り", 9, 4),
+      Weather("cloud-rain", "雨", 8, 5),
+      Weather("cloud-showers-heavy", "激しい雨", 7, 4),
+      Weather("sun", "快晴", 10, 1),
+      Weather("snowflake", "雪", 3, -2),
+    )
+
+  private fun epochDay(t: Triple<Int, Int, Int>): Long =
+    java.util.GregorianCalendar(t.first, t.second - 1, t.third).timeInMillis / 86_400_000L
+
+  /** 選択日の天気. 実アプリの WEATHER_FORECAST_DAYS (今日+6日) に倣い範囲外は null */
+  fun weatherFor(y: Int, m: Int, d: Int): Weather? {
+    val diff = (epochDay(Triple(y, m, d)) - epochDay(MOCK_TODAY)).toInt()
+    return weatherForecast.getOrNull(diff)
+  }
 
   val candidates =
     listOf(
