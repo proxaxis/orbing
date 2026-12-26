@@ -263,6 +263,11 @@ class MainActivity : AppCompatActivity() {
     /** 週×7列のセルグリッドを構築する */
     private fun buildMonth(grid: LinearLayout, weeks: List<List<MockData.Day>>, weeksHeight: Boolean = true) {
         val inflater = LayoutInflater.from(this)
+        if (weeksHeight) {
+            // セル高=固定の仕様: 1行は最低 105dp (実アプリの --calendar-cell-min-height 相当).
+            // これより小さい領域では縮めずに ScrollView でスクロールする
+            grid.minimumHeight = weeks.size * 105.dp()
+        }
         for ((wi, week) in weeks.withIndex()) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

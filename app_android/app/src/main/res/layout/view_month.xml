@@ -30,7 +30,6 @@
             android:id="@+id/monthGrid"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="430dp"
             android:orientation="vertical" />
     </ScrollView>
 </LinearLayout>
