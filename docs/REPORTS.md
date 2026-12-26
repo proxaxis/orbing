@@ -135,3 +135,4 @@ YYYY-MM-DD | <commit> | 概要
 ## 2026-12-27 (3303035) 月ツールバーは「12月 2026年」の順に
 ## 2026-12-27 (ea9b6c4) 月ツールバーの年月グループを上下中央配置に
 ## 2026-12-27 (ca3fcb1) セーフエリア外を背景色に + ライト/ダークテーマ対応
+## 2026-12-26 (ebbff36) app_android を Jetpack Compose + M3 に全面書き換え (Nav3/ViewModel/DataStore, 旧XML・Activity削除)
