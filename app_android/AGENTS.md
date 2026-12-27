@@ -25,51 +25,51 @@ Orbit Calendar のネイティブ Android アプリ (Kotlin リライト版). `c
 
 ## 実機デバッグ (検証手順)
 
-この環境のコンテナには adb がなく, 実機はユーザーの Windows PC に USB 接続されている. 以下の手順で PC 側の adb.exe 経由で検証する.
+この環境の `localhost:5037` は SSH リバーストンネル経由でユーザーの Windows PC 上の adb server に繋がっている. その先の Android 端末 (ワイヤレスデバッグ接続) をローカルの adb から直接操作できる.
 
 ### 接続
 
+- adb は `~/.local/bin/adb` (PATH が通っていなければ直接指定)
+- 必ず `export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037` を付けて実行 (IPv6 ::1 のローカル server に誤接続するのを防ぐ)
+- 端末シリアルは `adb devices` の `192.168.137.*` 形式のものを `-s` で指定 (mDNS 名の重複エントリが出ることがある)
+
 ```bash
-ssh -i ~/.ssh/private.wsl.host.key -p 49923 me@192.168.2.4   # Windows PC へ SSH (WSL ホスト)
-# PC 側の adb は /mnt/c/Users/me/Documents/adb/adb.exe
+export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037
+ADB="~/.local/bin/adb -s 192.168.137.74:40017"   # シリアルは adb devices の最新出力から取る
 ```
 
 ### ビルドからインストールまで
 
 ```bash
 ./gradlew :app:assembleDebug
-scp -i ~/.ssh/private.wsl.host.key -P 49923 \
-  app/build/outputs/apk/debug/app-debug.apk \
-  me@192.168.2.4:/mnt/c/Users/me/Downloads/app-debug.apk
-ssh -i ~/.ssh/private.wsl.host.key -p 49923 me@192.168.2.4 \
-  '/mnt/c/Users/me/Documents/adb/adb.exe install -r "C:\\Users\\me\\Downloads\\app-debug.apk"'
+~/.local/bin/adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` が出たら署名が違う (WSL 側と Windows 側で debug.keystore が別). `adb.exe uninstall com.veruxen.orbing.app` してから install し直す
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` が出たら署名が違う. `adb uninstall com.veruxen.orbing.app` してから install し直す
+- `adb start-server` / `connect` / `pair` / `kill-server` は禁止. `adb devices` が空や "cannot connect" / "protocol fault" なら `pkill -f fork-server` して再試行, 駄目ならトンネル切断なのでユーザーに `galserver.bat rtunnel` の実行を依頼する
 
 ### 画面の確認 (スクリーンショットベースで検証する)
 
 ```bash
-ssh -i ~/.ssh/private.wsl.host.key -p 49923 me@192.168.2.4 \
-  '/mnt/c/Users/me/Documents/adb/adb.exe shell am force-stop com.veruxen.orbing.app; \
-   /mnt/c/Users/me/Documents/adb/adb.exe shell am start -n com.veruxen.orbing.app/.MainActivity; \
-   sleep 2; \
-   /mnt/c/Users/me/Documents/adb/adb.exe exec-out screencap -p > /tmp/s.png'
-scp -i ~/.ssh/private.wsl.host.key -P 49923 me@192.168.2.4:/tmp/s.png /tmp/s.png
+$ADB shell am force-stop com.veruxen.orbing.app
+$ADB shell am start -n com.veruxen.orbing.app/.MainActivity
+sleep 2
+$ADB exec-out screencap -p > /tmp/s.png   # exec-out 必須 (バイナリ破壊を防ぐ)
 # /tmp/s.png を画像として read して目視確認
 ```
 
 ### タップやスワイプ
 
 ```bash
-adb.exe shell input tap X Y                # タップ (画面は 1096x2560)
-adb.exe shell input swipe X1 Y1 X2 Y2 300  # スワイプ (最後はミリ秒)
-adb.exe shell "cmd uimode night yes"       # ダークモード強制 (戻す: no)
-adb.exe shell uiautomator dump /sdcard/ui.xml  # 必要なら view 階層 (bounds 確認用)
+$ADB shell input tap X Y                # タップ (画面は 1096x2560)
+$ADB shell input swipe X1 Y1 X2 Y2 300  # スワイプ (最後はミリ秒)
+$ADB shell "cmd uimode night yes"       # ダークモード強制 (戻す: no)
+$ADB shell uiautomator dump /sdcard/ui.xml && $ADB pull /sdcard/ui.xml .  # view 階層 (bounds 確認用)
 ```
 
 - セルのタップ座標はスクリーンショットの表示位置から計算する. 画像は縮小表示されるため実座標に換算すること
 - ドラッグ中の見た目 (ちらつきなど) は, swipe 実行直後に複数枚 screencap を連打して中間フレームを取ると確認できる
+- 端末のワイヤレスデバッグポートは端末側で変わることがある. シリアルは常に最新の `adb devices` から取ること
 
 ### 検証できない操作
 
