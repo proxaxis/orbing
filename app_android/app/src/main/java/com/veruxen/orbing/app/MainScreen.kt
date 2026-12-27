@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -301,6 +303,8 @@ private fun MonthView(
             val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
             val availH = (maxHeight - dockH.dp).coerceAtLeast(0.dp)
             val rowH = maxOf(availH / weekCount, DAY_HEADER_H + BAR_PITCH * ui.maxBars)
+            // 行が引き延ばされた分だけバーを詰め込む (少なくとも maxBars 本)
+            val visibleBars = ((rowH - DAY_HEADER_H) / BAR_PITCH).toInt()
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             // 月送りは横スライドで遷移
             AnimatedContent(
@@ -350,7 +354,7 @@ private fun MonthView(
                                         ui.sel?.contains(idx) == true
                                     } else false,
                                     weather = MockData.weatherFor(cy, cm, day.num)?.icon,
-                                    maxBars = ui.maxBars,
+                                    maxBars = visibleBars,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -479,17 +483,31 @@ private fun DayCell(
             }
         }
         }
-        // 表示しきれない分はセル右下に半透明で重ねる
+        // 表示しきれない分はセル右下の三角内に +N で重ねる
         if (day.bars.size > maxBars) {
-            Text(
-                text = "+${day.bars.size - maxBars}件",
-                fontSize = 8.sp,
-                color = orb.text,
-                modifier = Modifier
+            Box(
+                Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = 2.dp)
-                    .alpha(0.55f),
-            )
+                    .size(28.dp),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                val triColor = orb.primary
+                Canvas(Modifier.matchParentSize()) {
+                    val p = Path().apply {
+                        moveTo(0f, size.height)
+                        lineTo(size.width, 0f)
+                        lineTo(size.width, size.height)
+                        close()
+                    }
+                    drawPath(p, triColor)
+                }
+                Text(
+                    text = "+${day.bars.size - maxBars}",
+                    fontSize = 9.sp,
+                    color = orb.textOnPrimary,
+                    modifier = Modifier.padding(end = 2.dp, bottom = 1.dp),
+                )
+            }
         }
     }
 }
