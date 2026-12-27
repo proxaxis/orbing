@@ -426,14 +426,9 @@ private fun DayCell(
                     else -> orb.text
                 },
                 modifier = Modifier
-                    .then(
-                        if (todaySelected) {
-                            Modifier
-                                .background(orb.todayNum, CircleShape)
-                                .padding(horizontal = 6.dp)
-                        } else Modifier,
-                    )
-                    .then(if (day.off) Modifier else Modifier),
+                    // 今日選択時だけ丸背景を出す. padding は常時掛ける (選択時に数字位置がずれないよう)
+                    .then(if (todaySelected) Modifier.background(orb.todayNum, CircleShape) else Modifier)
+                    .padding(horizontal = 6.dp),
             )
             if (weather != null) {
                 // matchParentSize でヘッダー高さがアイコンに左右されないようにする
