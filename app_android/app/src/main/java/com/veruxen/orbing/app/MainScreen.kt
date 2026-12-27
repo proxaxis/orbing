@@ -953,7 +953,7 @@ private fun DrawerContent(
             ) {
                 Text("カレンダーリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
                 Fa(if (ui.calListOpen) "chevron-up" else "chevron-right",
-                    Modifier.size(28.dp), size = 12.sp)
+                    Modifier.size(28.dp), size = 12.sp, lineHeight = 28.sp)
                 FaButton("ellipsis-vertical",
                     onClick = {
                         showMenu(listOf(
@@ -1016,7 +1016,7 @@ private fun DrawerContent(
             ) {
                 Text("セッションリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
                 Fa(if (ui.sessionOpen) "chevron-up" else "chevron-right",
-                    Modifier.size(28.dp), size = 12.sp)
+                    Modifier.size(28.dp), size = 12.sp, lineHeight = 28.sp)
                 FaButton("ellipsis-vertical",
                     onClick = {
                         showMenu(listOf(MenuEntry("trash", "全て削除") {}), null)
