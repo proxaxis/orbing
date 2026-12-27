@@ -283,7 +283,7 @@ private fun MenuOverlay(spec: MenuSpec, onDismiss: () -> Unit) {
 
 // セル内メトリクス: バーは固定高, セル高は "ヘッダー + バー x 最大表示数" で決まる
 private val DAY_HEADER_H = 30.dp
-private val BAR_PITCH = 10.dp
+private val BAR_PITCH = 11.5.dp   // バー高 9.5dp + 上下 1dp ずつ
 
 @Composable
 private fun MonthView(
@@ -412,8 +412,8 @@ private fun DayCell(
             .fillMaxHeight()
             .then(bgMod),
     ) {
-        Column(Modifier.padding(top = 2.dp)) {
-        Box(Modifier.fillMaxWidth().padding(start = 1.dp)) {
+        Column(Modifier.padding(top = 1.dp)) {
+        Box(Modifier.fillMaxWidth()) {
             val todaySelected = day.today && selected && !day.off
             Text(
                 text = day.num.toString(),
@@ -429,7 +429,7 @@ private fun DayCell(
                 modifier = Modifier
                     // 今日選択時だけ丸背景を出す. padding は常時掛ける (選択時に数字位置がずれないよう)
                     .then(if (todaySelected) Modifier.background(orb.todayNum, CircleShape) else Modifier)
-                    .padding(horizontal = 3.dp),
+                    .padding(horizontal = 1.dp),
             )
             if (weather != null) {
                 // matchParentSize でヘッダー高さがアイコンに左右されないようにする
@@ -458,11 +458,11 @@ private fun DayCell(
                     Modifier
                         .fillMaxWidth()
                         .padding(
-                            top = 0.5.dp,
+                            top = 1.dp,
                             start = if (bar.contL) 0.dp else 3.dp,
                             end = if (bar.contR) 0.dp else 2.dp,
                         )
-                        .height(BAR_PITCH - 0.5.dp)
+                        .height(BAR_PITCH - 2.dp)
                         .background(Color(bar.color), shape)
                         .padding(horizontal = 3.dp),
                     contentAlignment = Alignment.CenterStart,
