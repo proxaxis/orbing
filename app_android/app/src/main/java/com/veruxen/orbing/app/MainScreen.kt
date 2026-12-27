@@ -413,7 +413,7 @@ private fun DayCell(
             .then(bgMod),
     ) {
         Column(Modifier.padding(top = 2.dp)) {
-        Box(Modifier.fillMaxWidth().padding(start = 3.dp)) {
+        Box(Modifier.fillMaxWidth().padding(start = 1.dp)) {
             val todaySelected = day.today && selected && !day.off
             Text(
                 text = day.num.toString(),
@@ -429,7 +429,7 @@ private fun DayCell(
                 modifier = Modifier
                     // 今日選択時だけ丸背景を出す. padding は常時掛ける (選択時に数字位置がずれないよう)
                     .then(if (todaySelected) Modifier.background(orb.todayNum, CircleShape) else Modifier)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 3.dp),
             )
             if (weather != null) {
                 // matchParentSize でヘッダー高さがアイコンに左右されないようにする
