@@ -202,3 +202,7 @@ YYYY-MM-DD | <commit> | 概要
 
 - FaButton のリップルを bounded に変更し円内が明確に反応するように
 - goToday で今日セルを選択し最小化ペインも表示 (セルタップと同じ流れ)
+
+## 2026-12-27 (1d3bbec) 日付数字まわりの余白を縮小
+
+- セル内の左 padding を 3dp→1dp, 日付数字の横 padding を 6dp→3dp に縮小 (丸背景は位置ずれしない常時 padding を維持)
