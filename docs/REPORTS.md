@@ -181,3 +181,9 @@ YYYY-MM-DD | <commit> | 概要
 
 - 使える高さ = ビュー領域 - ペイン高. ペインを上げると行が最小セル高まで圧縮され, はみ出た週は縦スクロールで見られる
 - 実機検証: ペイン展開で行が圧縮され上スワイプで下部の週をスクロール表示
+
+## 2026-12-27 (180a421) AGENTS: 実機デバッグ手順をローカル adb (リバーストンネル経由) に更新
+
+- localhost:5037 経由で Windows PC の adb server に接続し, ローカルの ~/.local/bin/adb から直接端末操作する手順に書き換え
+- ADB_SERVER_SOCKET=tcp:127.0.0.1:5037 必須, シリアルは 192.168.137.* 形式を -s で指定, fork-server 誤起動時は pkill -f fork-server, トンネル切断時は galserver.bat rtunnel を依頼
+- 疎通確認済み (screencap 取得成功)
