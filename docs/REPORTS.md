@@ -187,3 +187,8 @@ YYYY-MM-DD | <commit> | 概要
 - localhost:5037 経由で Windows PC の adb server に接続し, ローカルの ~/.local/bin/adb から直接端末操作する手順に書き換え
 - ADB_SERVER_SOCKET=tcp:127.0.0.1:5037 必須, シリアルは 192.168.137.* 形式を -s で指定, fork-server 誤起動時は pkill -f fork-server, トンネル切断時は galserver.bat rtunnel を依頼
 - 疎通確認済み (screencap 取得成功)
+
+## 2026-12-27 (8eb8593) 今日選択時に日付数字がずれないよう丸背景のpaddingを常時適用
+
+- 実アプリと同じく day-num の横 padding を常時付与し, 今日+選択時はその裏に丸背景を出すだけに変更
+- 選択前後でグリフ左端が一致することをピクセル計測で確認
