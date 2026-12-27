@@ -973,8 +973,7 @@ private fun DrawerContent(
                                 .fillMaxWidth()
                                 .padding(top = 6.dp)
                                 .height(44.dp)
-                                .fieldBg()
-                                .padding(horizontal = 10.dp),
+                                .fieldBg(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Fa(
