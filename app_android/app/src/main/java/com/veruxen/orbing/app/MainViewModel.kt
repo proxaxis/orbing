@@ -60,9 +60,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 今日のある月へ戻る */
+    /** 今日のある月へ戻って今日セルを選択する (セルタップと同じ流れ) */
     fun goToday() {
         _ui.update { it.copy(year = MockData.MOCK_TODAY.first, month = MockData.MOCK_TODAY.second) }
+        select(todayIdx())
+        openPaneForSelection()
     }
 
     // ---------- 日付選択 ----------

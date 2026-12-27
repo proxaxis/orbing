@@ -68,7 +68,7 @@ fun FaButton(
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = false),
+                indication = ripple(bounded = true),
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
