@@ -284,7 +284,7 @@ private fun MenuOverlay(spec: MenuSpec, onDismiss: () -> Unit) {
 // ---------- 月ビュー ----------
 
 // セル内メトリクス: バーは固定高, セル高は "ヘッダー + バー x 最大表示数" で決まる
-private val DAY_HEADER_H = 30.dp
+private val DAY_HEADER_H = 19.dp
 private val BAR_PITCH = 11.5.dp   // バー高 9.5dp + 上下 1dp ずつ
 
 @Composable
@@ -422,6 +422,7 @@ private fun DayCell(
             Text(
                 text = day.num.toString(),
                 fontSize = 11.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = when {
                     todaySelected -> orb.textOnPrimary
@@ -444,6 +445,7 @@ private fun DayCell(
                         Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp),
                         size = 9.sp,
                         color = orb.textLight,
+                        lineHeight = 12.sp,
                     )
                 }
             }

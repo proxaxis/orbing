@@ -40,12 +40,14 @@ fun Fa(
     size: TextUnit = 14.sp,
     color: Color = orb.text,
     style: FaIcons.Style = FaIcons.Style.SOLID,
+    lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
     Text(
         text = FaIcons.char(name),
         modifier = modifier,
         color = color,
         fontSize = size,
+        lineHeight = lineHeight,
         fontFamily = faFamily(style),
         textAlign = TextAlign.Center,
     )
