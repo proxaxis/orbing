@@ -162,6 +162,7 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                             )
                         }
                     }
+                    FaButton("rotate-left", onClick = { vm.goToday() })
                     FaButton("ellipsis-vertical", onClick = ::viewMenu)
                 }
 

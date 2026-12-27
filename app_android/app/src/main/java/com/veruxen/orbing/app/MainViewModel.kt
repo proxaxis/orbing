@@ -60,6 +60,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 今日のある月へ戻る */
+    fun goToday() {
+        _ui.update { it.copy(year = MockData.MOCK_TODAY.first, month = MockData.MOCK_TODAY.second) }
+    }
+
     // ---------- 日付選択 ----------
 
     fun select(idx: Int) = _ui.update { it.copy(sel = idx..idx) }
