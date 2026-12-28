@@ -201,12 +201,12 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
             // 日付ペイン
             if (ui.paneOpen) {
                 DatePane(vm, ui, events, onMenu = dayContextMenu, onNav = onNav,
-                    onCardMenu = { e ->
+                    onCardMenu = { e, pos ->
                         showMenu(listOf(
                             MenuEntry("pencil", "予定を編集") { onNav(Route.EventForm("edit", e.eventId)) },
                             MenuEntry("copy", "複製") { vm.duplicateEvent(e.eventId) },
                             MenuEntry("trash", "削除") { vm.deleteEvent(e.eventId) },
-                        ))
+                        ), pos)
                     })
             }
 
@@ -616,7 +616,7 @@ private fun DatePane(
     ui: MainViewModel.UiState,
     events: List<MockData.MockEvent>,
     onMenu: (Offset?) -> Unit,
-    onCardMenu: (MockData.PaneEvent) -> Unit,
+    onCardMenu: (MockData.PaneEvent, Offset) -> Unit,
     onNav: (Route) -> Unit,
 ) {
     var paneBounds by remember { mutableStateOf(Rect.Zero) }
@@ -704,7 +704,7 @@ private fun DatePane(
                     cards.forEach { e ->
                         EventCard(e,
                             onClick = { onNav(Route.EventDetail(e.eventId)) },
-                            onMenu = { onCardMenu(e) })
+                            onMenu = { pos -> onCardMenu(e, pos) })
                     }
                 }
             }
@@ -750,7 +750,8 @@ private fun paneEvents(vm: MainViewModel, ui: MainViewModel.UiState): List<MockD
 }
 
 @Composable
-private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: (Offset) -> Unit) {
+    var menuPos by remember { mutableStateOf(Offset.Zero) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -791,7 +792,8 @@ private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: () -> 
                 Text(e.sub, fontSize = 10.sp, color = orb.textLight, maxLines = 1)
             }
         }
-        FaButton("ellipsis-vertical", onClick = onMenu, boxSize = 30.dp, size = 13.sp)
+        FaButton("ellipsis-vertical", onClick = { onMenu(menuPos) }, boxSize = 30.dp, size = 13.sp,
+            modifier = Modifier.onGloballyPositioned { menuPos = it.boundsInRoot().bottomLeft })
     }
 }
 
