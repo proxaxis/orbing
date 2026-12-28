@@ -22,14 +22,21 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Main> {
                             MainScreen(vm, onNav = { backStack.add(it) })
                         }
-                        entry<Route.EventDetail> {
+                        entry<Route.EventDetail> { key ->
                             EventDetailScreen(
+                                eventId = key.eventId,
+                                vm = vm,
                                 onBack = { backStack.removeLastOrNull() },
                                 onNav = { backStack.add(it) },
                             )
                         }
                         entry<Route.EventForm> { key ->
-                            EventFormScreen(key.mode, onBack = { backStack.removeLastOrNull() })
+                            EventFormScreen(
+                                mode = key.mode,
+                                eventId = key.eventId,
+                                vm = vm,
+                                onBack = { backStack.removeLastOrNull() },
+                            )
                         }
                         entry<Route.Templates> {
                             TemplateListScreen(onBack = { backStack.removeLastOrNull() })

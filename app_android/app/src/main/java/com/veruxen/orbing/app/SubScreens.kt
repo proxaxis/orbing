@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -179,27 +180,53 @@ fun FormField(
 
 // ---------- 予定の詳細 ----------
 
+/** 詳細画面の日時行: "12/25 (木) 15:00 - 17:00" / "12/23 (水) - 12/27 (日) 終日" */
+private fun eventDateLine(ev: MockData.MockEvent): String {
+    val wdays = "日月火水木金土"
+    fun wday(t: Triple<Int, Int, Int>): Char {
+        val c = Calendar.getInstance().apply { set(t.first, t.second - 1, t.third) }
+        return wdays[c.get(Calendar.DAY_OF_WEEK) - 1]
+    }
+    val date =
+        if (ev.start == ev.end) {
+            "${ev.start.second}/${ev.start.third} (${wday(ev.start)})"
+        } else {
+            "${ev.start.second}/${ev.start.third} (${wday(ev.start)}) - ${ev.end.second}/${ev.end.third} (${wday(ev.end)})"
+        }
+    return if (ev.allDay) "$date 終日" else "$date ${ev.startTime} - ${ev.endTime}"
+}
+
 @Composable
-fun EventDetailScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
+fun EventDetailScreen(eventId: Int, vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) {
     var candOpen by remember { mutableStateOf(true) }
+    val events by vm.events.collectAsStateWithLifecycle()
+    val ev = events.find { it.id == eventId }
     ScreenFrame(
         title = "予定の詳細",
         onBack = onBack,
         action = {
-            FaButton("pencil", onClick = { onNav(Route.EventForm("edit")) }, size = 16.sp)
+            if (ev != null) {
+                FaButton("pencil", onClick = { onNav(Route.EventForm("edit", eventId)) }, size = 16.sp)
+                FaButton("trash", onClick = { vm.deleteEvent(eventId); onBack() }, size = 16.sp)
+            }
         },
     ) {
+        if (ev == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("この予定はありません", fontSize = 14.sp, color = orb.textLight)
+            }
+            return@ScreenFrame
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(top = 8.dp, start = 16.dp)) {
-                Text("12/25 (木) 15:00 - 17:00", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = orb.text)
-                Text("毎週 木曜日", fontSize = 12.sp, color = orb.textLight)
+                Text(eventDateLine(ev), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = orb.text)
             }
             Row(
                 Modifier.padding(top = 10.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Fa("thumbtack", Modifier.size(18.dp), size = 15.sp)
-                Text("オフィスクリーニング・大掃除", fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                Text(ev.title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                     color = orb.text, modifier = Modifier.padding(start = 10.dp))
             }
             Row(Modifier.padding(top = 10.dp).padding(horizontal = 16.dp)) {
@@ -212,12 +239,13 @@ fun EventDetailScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
                 }
             }
             Column(Modifier.padding(top = 12.dp).padding(horizontal = 12.dp)) {
-                listOf(
-                    Triple("users", "参加者: なし", null),
-                    Triple("note-sticky", "メモ: フロア大掃除・書類整理・ゴミ廃棄", null),
-                    Triple("bell", "30分前", null),
-                    Triple("tag", "Test Calendar", Color(MockData.BROWN)),
-                ).forEach { (icon, label, color) ->
+                val infoRows = buildList {
+                    add(Triple("users", "参加者: なし", null))
+                    if (ev.sub.isNotEmpty()) add(Triple("note-sticky", "メモ: ${ev.sub}", null))
+                    val cal = MockData.calendars.getOrNull(ev.calIdx)
+                    if (cal != null) add(Triple("tag", cal.name, Color(ev.color)))
+                }
+                infoRows.forEach { (icon, label, color) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -274,21 +302,33 @@ fun EventDetailScreen(onBack: () -> Unit, onNav: (Route) -> Unit) {
 // ---------- 予定/タスクフォーム ----------
 
 @Composable
-fun EventFormScreen(mode: String, onBack: () -> Unit) {
+fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () -> Unit) {
     val isTask = mode == "task"
-    var selectedCal by remember { mutableIntStateOf(0) }
+    val editing = remember { if (eventId >= 0) vm.eventById(eventId) else null }
+    // 新規作成時は選択日 (なければモックの今日) を既定日にする
+    val defDate = remember { vm.ui.value.sel?.let { vm.dateOf(it.first) } ?: MockData.MOCK_TODAY }
+    fun fmtDate(t: Triple<Int, Int, Int>): String =
+        formatDateDigits("${t.first}${"%02d".format(t.second)}${"%02d".format(t.third)}", 8)
+    var selectedCal by remember { mutableIntStateOf(editing?.calIdx ?: 0) }
     var calPickerOpen by remember { mutableStateOf(false) }
-    var title by remember { mutableStateOf("") }
-    var allDay by remember { mutableStateOf(true) }
-    var startDate by remember { mutableStateOf("2026 12 25") }
-    var endDate by remember { mutableStateOf("2026 12 25") }
-    var startTime by remember { mutableStateOf("00 00") }
-    var endTime by remember { mutableStateOf("01 00") }
+    var title by remember { mutableStateOf(editing?.title ?: "") }
+    var allDay by remember { mutableStateOf(editing?.allDay ?: true) }
+    var startDate by remember { mutableStateOf(fmtDate(editing?.start ?: defDate)) }
+    var endDate by remember { mutableStateOf(fmtDate(editing?.end ?: defDate)) }
+    var startTime by remember { mutableStateOf(editing?.startTime?.let { formatDateDigits(it, 4) } ?: "00 00") }
+    var endTime by remember { mutableStateOf(editing?.endTime?.let { formatDateDigits(it, 4) } ?: "01 00") }
+    var desc by remember { mutableStateOf(editing?.sub ?: "") }
+    // カレンダー色以外が選ばれた時のイベント個別色
+    var colorOverride by remember {
+        mutableStateOf(
+            editing?.color?.takeIf { c -> c != MockData.calendars.getOrNull(editing.calIdx)?.color },
+        )
+    }
     var taskDeferred by remember { mutableStateOf(true) }
     var taskStatus by remember { mutableIntStateOf(0) }
     var swatchSel by remember { mutableIntStateOf(0) }
     var showLocation by remember { mutableStateOf(false) }
-    var showDescription by remember { mutableStateOf(false) }
+    var showDescription by remember { mutableStateOf(desc.isNotEmpty()) }
     var showTag by remember { mutableStateOf(false) }
     var showNote by remember { mutableStateOf(false) }
     var detailOpen by remember { mutableStateOf(false) }
@@ -455,7 +495,10 @@ fun EventFormScreen(mode: String, onBack: () -> Unit) {
                                 .padding(end = 8.dp)
                                 .size(28.dp)
                                 .then(if (i == swatchSel) Modifier.swatchRing() else Modifier)
-                                .clickable { swatchSel = i },
+                                .clickable {
+                                    swatchSel = i
+                                    colorOverride = if (i == 0) null else colors[i].toArgb()
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(Modifier.colorDot(20.dp, c, strokeDivider = true))
@@ -471,8 +514,7 @@ fun EventFormScreen(mode: String, onBack: () -> Unit) {
                     FormField(v, { v = it }, hint = "Google Maps の URL または場所の名前")
                 }
                 AddField("説明を追加", "align-left", showDescription, { showDescription = true }) {
-                    var v by remember { mutableStateOf("") }
-                    FormField(v, { v = it }, hint = "イベントの説明", minLines = 3)
+                    FormField(desc, { desc = it }, hint = "イベントの説明", minLines = 3)
                 }
                 AddField("タグを追加", "tag", showTag, { showTag = true }) {
                     var v by remember { mutableStateOf("") }
@@ -796,7 +838,33 @@ fun EventFormScreen(mode: String, onBack: () -> Unit) {
                         .weight(1f)
                         .height(46.dp)
                         .primaryBg()
-                        .clickable(onClick = onBack),
+                        .clickable {
+                            // 開始日が解釈できたときだけ保存. 終了 < 開始 は開始日に合わせる
+                            val now = Calendar.getInstance()
+                            val sd = parseDateDigits(digitsOf(startDate), now)
+                            if (sd[0] >= 0) {
+                                val ed = parseDateDigits(digitsOf(endDate), now, sd)
+                                    .let { if (it[0] < 0) sd else it }
+                                    .let { if (it[0] * 10000 + it[1] * 100 + it[2] < sd[0] * 10000 + sd[1] * 100 + sd[2]) sd else it }
+                                val st = parseTimeDigits(digitsOf(startTime))
+                                val et = parseTimeDigits(digitsOf(endTime))
+                                vm.saveEvent(
+                                    MockData.MockEvent(
+                                        title = title.trim().ifEmpty { "(タイトルなし)" },
+                                        sub = desc,
+                                        color = colorOverride ?: MockData.calendars[selectedCal].color,
+                                        start = Triple(sd[0], sd[1], sd[2]),
+                                        end = Triple(ed[0], ed[1], ed[2]),
+                                        allDay = allDay,
+                                        startTime = if (st[0] >= 0) "%02d:%02d".format(st[0], st[1]) else "00:00",
+                                        endTime = if (et[0] >= 0) "%02d:%02d".format(et[0], et[1]) else "00:00",
+                                        id = editing?.id ?: 0,
+                                        calIdx = selectedCal,
+                                    ),
+                                )
+                            }
+                            onBack()
+                        },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -1,8 +1,10 @@
 package com.veruxen.orbing.app
 
 import android.graphics.Color
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.MutableStateFlow
 
-/** UI 試作用の固定データ. ロジック接続まではここから表示データを供給する. */
+/** UI 試作用の固定データ + イベントのインメモリストア. ロジック接続まではここから表示データを供給する. */
 object MockData {
   data class Cal(
     val name: String,
@@ -17,7 +19,7 @@ object MockData {
     /** 前日・翌日にも同じイベントが続く (バーをセル端まで繋げる) */
     val contL: Boolean = false,
     val contR: Boolean = false,
-    /** 生成元イベントの番号 (週内でレーンを揃えるため). 手書きバーは -1 */
+    /** 生成元イベントの id (週内でレーンを揃えるため). 手書きバーは -1 */
     val eventIdx: Int = -1,
     /** タイトルテキストを出すか (帯の途中セルでは false で繰り返さない) */
     val showLabel: Boolean = true,
@@ -44,6 +46,8 @@ object MockData {
     val color: Int,
     val title: String,
     val sub: String,
+    /** 対応する MockEvent の id. 手書きバー由来は -1 */
+    val eventId: Int = -1,
   )
 
   /** ペイン表示用モックイベント. end は表示上の最終日 (終日の排他終端は解消済み) */
@@ -56,6 +60,9 @@ object MockData {
     val allDay: Boolean,
     val startTime: String = "",
     val endTime: String = "",
+    val id: Int = 0,
+    /** 保存先カレンダー (calendars の添字) */
+    val calIdx: Int = 0,
   )
 
   data class Weather(val icon: String, val text: String, val max: Int, val min: Int)
@@ -127,7 +134,7 @@ object MockData {
   val MOCK_TODAY = Triple(2026, 12, 25)
 
   /** monthWeeks のバーを日付別に展開 (2026-12 のセル, 月外セルは隣月へ) */
-  private val barMap: Map<Triple<Int, Int, Int>, List<Bar>> by lazy {
+  private fun barMapOf(evts: List<MockEvent>): Map<Triple<Int, Int, Int>, List<Bar>> {
     val m = mutableMapOf<Triple<Int, Int, Int>, MutableList<Bar>>()
     monthWeeks.forEachIndexed { wi, week ->
       week.forEachIndexed { _, day ->
@@ -141,18 +148,19 @@ object MockData {
       }
     }
     // イベントは期間中の各日にバーを展開する (複数日イベントがグリッドにも帯で出る)
-    events.forEachIndexed { ei, e ->
+    evts.forEach { e ->
       var d = e.start
       while (cmpDay(d, e.end) <= 0) {
         val list = m.getOrPut(d) { mutableListOf() }
-        // 省略ラベルのバーが同じイベントを指していれば重複させない
-        if (list.none { b -> e.title.startsWith(b.label) }) {
-          list += Bar(e.title, e.color, contL = cmpDay(d, e.start) > 0, contR = cmpDay(d, e.end) < 0, eventIdx = ei)
+        // 手書きバー (eventIdx<0) の省略ラベルが同じイベントを指していれば重複させない.
+        // イベント同士 (複製など) は同一タイトルでも別バーとして出す
+        if (list.none { b -> b.eventIdx < 0 && e.title.startsWith(b.label) }) {
+          list += Bar(e.title, e.color, contL = cmpDay(d, e.start) > 0, contR = cmpDay(d, e.end) < 0, eventIdx = e.id)
         }
         d = addDays(d, 1)
       }
     }
-    m
+    return m
   }
 
   /** 任意の年月の週セル列を生成する. イベントバーは monthWeeks のデータを日付で引き継ぐ */
@@ -168,6 +176,8 @@ object MockData {
     val (py, pm) = if (month == 1) year - 1 to 12 else year to month - 1
     val (ny, nm) = if (month == 12) year + 1 to 1 else year to month + 1
 
+    val evts = events
+    val barMap = barMapOf(evts)
     val cells = mutableListOf<Day>()
     for (i in 0 until firstDow) {
       val d = prevDays - firstDow + 1 + i
@@ -198,7 +208,7 @@ object MockData {
           .filter { it.eventIdx >= 0 && (it.contL || it.contR) }
           .map { it.eventIdx }
           .distinct()
-          .sortedBy { events[it].start.let { s -> s.first * 10000 + s.second * 100 + s.third } }
+          .sortedBy { id -> evts.find { it.id == id }?.start?.let { s -> s.first * 10000 + s.second * 100 + s.third } ?: 0 }
       if (lanes.isEmpty()) week
       else
         week.mapIndexed { col, day ->
@@ -230,24 +240,82 @@ object MockData {
     return Triple(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
   }
 
-  /** モックイベント一覧. 時間列パーツは選択日との位置関係で組み立てる */
-  private val events =
+  /** モックイベント一覧 (初期値). 時間列パーツは選択日との位置関係で組み立てる */
+  private val initialEvents =
     listOf(
-      MockEvent("クリスマス", "祭日を非表示にするには、Google カ…", GREEN, Triple(2026, 12, 25), Triple(2026, 12, 25), true),
+      MockEvent("クリスマス", "祭日を非表示にするには、Google カ…", GREEN, Triple(2026, 12, 25), Triple(2026, 12, 25), true, id = 1, calIdx = 3),
       // 終日・複数日: 初日=↑|終日|線, 中日=線|終日|線, 最終日=線|終日|↓
-      MockEvent("年末年始休暇", "", TEAL, Triple(2026, 12, 23), Triple(2026, 12, 27), true),
+      MockEvent("年末年始休暇", "", TEAL, Triple(2026, 12, 23), Triple(2026, 12, 27), true, id = 2),
       // 時間指定・日またぎ: 初日=↑|開始|線, 中日=線|終日|線, 最終日=線|終了|↓
-      MockEvent("出張 (大阪)", "新幹線 + ホテル2泊", BROWN, Triple(2026, 12, 24), Triple(2026, 12, 26), false, "19:00", "10:00"),
-      MockEvent("オフィスクリーニング・大掃除", "フロア大掃除・書類整理・ゴミ廃棄", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "15:00", "17:00"),
-      MockEvent("う", "", TEAL, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "18:00", "19:00"),
-      MockEvent("🍰 proxa", "", PINK, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "19:30", "20:30"),
-      MockEvent("年末タスク棚卸し", "来年の計画メモ", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "21:00", "22:00"),
+      MockEvent("出張 (大阪)", "新幹線 + ホテル2泊", BROWN, Triple(2026, 12, 24), Triple(2026, 12, 26), false, "19:00", "10:00", id = 3, calIdx = 2),
+      MockEvent("オフィスクリーニング・大掃除", "フロア大掃除・書類整理・ゴミ廃棄", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "15:00", "17:00", id = 4, calIdx = 2),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "18:00", "19:00", id = 5),
+      MockEvent("🍰 proxa", "", PINK, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "19:30", "20:30", id = 6, calIdx = 3),
+      MockEvent("年末タスク棚卸し", "来年の計画メモ", BROWN, Triple(2026, 12, 25), Triple(2026, 12, 25), false, "21:00", "22:00", id = 7, calIdx = 2),
       // 複数日にわたるイベント: グリッドにも帯として出る
-      MockEvent("プロジェクト中間報告", "資料作成とレビュー", PINK, Triple(2026, 12, 15), Triple(2026, 12, 17), true),
-      MockEvent("社内研修", "オンライン受講", BROWN, Triple(2026, 12, 9), Triple(2026, 12, 10), false, "13:00", "17:00"),
+      MockEvent("プロジェクト中間報告", "資料作成とレビュー", PINK, Triple(2026, 12, 15), Triple(2026, 12, 17), true, id = 8, calIdx = 3),
+      MockEvent("社内研修", "オンライン受講", BROWN, Triple(2026, 12, 9), Triple(2026, 12, 10), false, "13:00", "17:00", id = 9, calIdx = 2),
       // 年をまたぐ終日イベント
-      MockEvent("年末年始旅行", "実家に帰省", TEAL, Triple(2026, 12, 30), Triple(2027, 1, 2), true),
+      MockEvent("年末年始旅行", "実家に帰省", TEAL, Triple(2026, 12, 30), Triple(2027, 1, 2), true, id = 10),
+      // monthWeeks の手書きバーに対応するイベント (カードから編集/削除できるように)
+      MockEvent("11月度締切", "", BROWN, Triple(2026, 12, 1), Triple(2026, 12, 1), true, id = 11, calIdx = 2),
+      MockEvent("年末進行", "", BROWN, Triple(2026, 12, 1), Triple(2026, 12, 1), true, id = 12, calIdx = 2),
+      MockEvent("📌proxa", "", PINK, Triple(2026, 12, 3), Triple(2026, 12, 3), true, id = 13, calIdx = 3),
+      MockEvent("冬季賞与", "", BROWN, Triple(2026, 12, 4), Triple(2026, 12, 4), true, id = 14, calIdx = 2),
+      MockEvent("テスト", "", TEAL, Triple(2026, 12, 5), Triple(2026, 12, 5), true, id = 15),
+      MockEvent("2027年度", "", BROWN, Triple(2026, 12, 8), Triple(2026, 12, 8), true, id = 16, calIdx = 2),
+      MockEvent("クライアント定例", "", BROWN, Triple(2026, 12, 11), Triple(2026, 12, 11), true, id = 17, calIdx = 2),
+      MockEvent("クライアント定例", "", BROWN, Triple(2026, 12, 15), Triple(2026, 12, 15), true, id = 18, calIdx = 2),
+      MockEvent("年間プロジェクト", "", BROWN, Triple(2026, 12, 18), Triple(2026, 12, 18), true, id = 19, calIdx = 2),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 22), Triple(2026, 12, 22), false, "18:00", "19:00", id = 20),
+      MockEvent("年末最終出社", "", BROWN, Triple(2026, 12, 22), Triple(2026, 12, 22), true, id = 21, calIdx = 2),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 24), Triple(2026, 12, 24), false, "18:00", "19:00", id = 22),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 26), Triple(2026, 12, 26), false, "18:00", "19:00", id = 23),
+      MockEvent("え", "", TEAL, Triple(2026, 12, 26), Triple(2026, 12, 26), false, "20:00", "21:00", id = 24),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 28), Triple(2026, 12, 28), false, "18:00", "19:00", id = 25),
+      MockEvent("仕事納め", "", BROWN, Triple(2026, 12, 28), Triple(2026, 12, 28), true, id = 26, calIdx = 2),
+      MockEvent("年末年始会議", "", BROWN, Triple(2026, 12, 29), Triple(2026, 12, 29), true, id = 27, calIdx = 2),
+      MockEvent("う", "", TEAL, Triple(2026, 12, 30), Triple(2026, 12, 30), false, "18:00", "19:00", id = 28),
+      MockEvent("大晦日", "", GREEN, Triple(2026, 12, 31), Triple(2026, 12, 31), true, id = 29, calIdx = 1),
+      MockEvent("元日", "", GREEN, Triple(2027, 1, 1), Triple(2027, 1, 1), true, id = 30, calIdx = 1),
+      MockEvent("銀行休業", "", GREEN, Triple(2027, 1, 2), Triple(2027, 1, 2), true, id = 31, calIdx = 1),
     )
+
+  /** イベントのインメモリストア. UI はこのフローを collect して変更を反映する */
+  val eventFlow = MutableStateFlow(initialEvents)
+
+  /** 現在のイベント一覧 (内部参照用) */
+  private val events get() = eventFlow.value
+
+  private val nextId = AtomicInteger(initialEvents.maxOf { it.id } + 1)
+
+  fun eventById(id: Int): MockEvent? = events.find { it.id == id }
+
+  /** 新規追加して採番した id を返す */
+  fun addEvent(e: MockEvent): Int {
+    val id = nextId.getAndIncrement()
+    eventFlow.value = events + e.copy(id = id)
+    return id
+  }
+
+  fun updateEvent(e: MockEvent) {
+    eventFlow.value = events.map { if (it.id == e.id) e else it }
+  }
+
+  /** id <= 0 なら追加, それ以外は更新 */
+  fun saveEvent(e: MockEvent): Int = if (e.id <= 0) addEvent(e) else e.id.also { updateEvent(e) }
+
+  fun deleteEvent(id: Int) {
+    eventFlow.value = events.filterNot { it.id == id }
+  }
+
+  /** 複製して採番した id を返す */
+  fun duplicateEvent(id: Int): Int? {
+    val src = eventById(id) ?: return null
+    val newId = nextId.getAndIncrement()
+    eventFlow.value = events + src.copy(id = newId)
+    return newId
+  }
 
   /**
    * 指定日に表示する予定カードを返す.
@@ -258,7 +326,7 @@ object MockData {
     val day = Triple(y, m, d)
     val covering = events.filter { cmpDay(it.start, day) <= 0 && cmpDay(day, it.end) <= 0 }
     val barOnly =
-      (barMap[day] ?: emptyList())
+      (barMapOf(events)[day] ?: emptyList())
         // バーのラベルは省略形なので前方一致で重複を除外する
         .filter { bar -> covering.none { it.title.startsWith(bar.label) } }
         .map { bar -> PaneEvent(listOf(TimePart.Text("終日")), bar.color, bar.label, "") }
@@ -281,7 +349,7 @@ object MockData {
             else if (last) listOf(TimePart.Bar, TimePart.Text(e.endTime), TimePart.ArrowDown)
             else listOf(TimePart.Bar, TimePart.Text("終日"), TimePart.Bar)
           }
-        PaneEvent(parts, e.color, e.title, e.sub)
+        PaneEvent(parts, e.color, e.title, e.sub, e.id)
       } + barOnly
   }
 

@@ -81,6 +81,7 @@ data class MenuSpec(val items: List<MenuEntry>, val pos: Offset?)
 @Composable
 fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val events by vm.events.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf<MenuSpec?>(null) }
@@ -175,7 +176,7 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    MonthView(vm, ui, dockH, dayContextMenu)
+                    MonthView(vm, ui, dockH, events, dayContextMenu)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -199,12 +200,12 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
 
             // 日付ペイン
             if (ui.paneOpen) {
-                DatePane(vm, ui, onMenu = dayContextMenu, onNav = onNav,
-                    onCardMenu = {
+                DatePane(vm, ui, events, onMenu = dayContextMenu, onNav = onNav,
+                    onCardMenu = { e ->
                         showMenu(listOf(
-                            MenuEntry("pencil", "予定を編集") { onNav(Route.EventForm("edit")) },
-                            MenuEntry("copy", "複製") {},
-                            MenuEntry("trash", "削除") {},
+                            MenuEntry("pencil", "予定を編集") { onNav(Route.EventForm("edit", e.eventId)) },
+                            MenuEntry("copy", "複製") { vm.duplicateEvent(e.eventId) },
+                            MenuEntry("trash", "削除") { vm.deleteEvent(e.eventId) },
                         ))
                     })
             }
@@ -292,6 +293,7 @@ private fun MonthView(
     vm: MainViewModel,
     ui: MainViewModel.UiState,
     dockH: Int,
+    events: List<MockData.MockEvent>,
     onContextMenu: (Offset?) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -301,6 +303,7 @@ private fun MonthView(
         // ない時は最小セル高を保ってスクロール
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
+            // events の変化でグリッドのバーも再計算させる (remember キーに含める)
             val availH = (maxHeight - dockH.dp).coerceAtLeast(0.dp)
             val rowH = maxOf(availH / weekCount, DAY_HEADER_H + BAR_PITCH * ui.maxBars)
             // 行が引き延ばされた分だけバーを詰め込む (少なくとも maxBars 本)
@@ -321,7 +324,7 @@ private fun MonthView(
                 label = "monthGrid",
                 modifier = Modifier.fillMaxWidth(),
             ) { (y, m) ->
-                val weeks = remember(y, m) { MockData.weeksOf(y, m) }
+                val weeks = remember(y, m, events) { MockData.weeksOf(y, m) }
                 var gridSize by remember { mutableStateOf(IntSize.Zero) }
                 var gridBounds by remember { mutableStateOf(Rect.Zero) }
                 Column(
@@ -611,8 +614,9 @@ private fun Modifier.monthGestures(
 private fun DatePane(
     vm: MainViewModel,
     ui: MainViewModel.UiState,
+    events: List<MockData.MockEvent>,
     onMenu: (Offset?) -> Unit,
-    onCardMenu: () -> Unit,
+    onCardMenu: (MockData.PaneEvent) -> Unit,
     onNav: (Route) -> Unit,
 ) {
     var paneBounds by remember { mutableStateOf(Rect.Zero) }
@@ -646,7 +650,7 @@ private fun DatePane(
                     Box(Modifier.size(36.dp, 4.dp).background(orb.panel, RoundedCornerShape(2.dp)))
                 }
                 Box(Modifier.fillMaxWidth().height(44.dp)) {
-                    PaneTitle(vm, ui)
+                    PaneTitle(vm, ui, events)
                     // 最小化 (タイトル帯のみ) の時は閉じる先がないのでバツを出さない
                     if (ui.paneBodyVisible) {
                         FaButton(
@@ -689,7 +693,7 @@ private fun DatePane(
 
             // 予定カード一覧
             if (ui.paneBodyVisible) {
-                val events = remember(ui.sel, ui.year, ui.month) { paneEvents(vm, ui) }
+                val cards = remember(ui.sel, ui.year, ui.month, events) { paneEvents(vm, ui) }
                 Column(
                     Modifier
                         .weight(1f)
@@ -697,8 +701,10 @@ private fun DatePane(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp),
                 ) {
-                    events.forEach { e ->
-                        EventCard(e, onClick = { onNav(Route.EventDetail) }, onMenu = onCardMenu)
+                    cards.forEach { e ->
+                        EventCard(e,
+                            onClick = { onNav(Route.EventDetail(e.eventId)) },
+                            onMenu = { onCardMenu(e) })
                     }
                 }
             }
@@ -707,7 +713,7 @@ private fun DatePane(
 }
 
 @Composable
-private fun PaneTitle(vm: MainViewModel, ui: MainViewModel.UiState) {
+private fun PaneTitle(vm: MainViewModel, ui: MainViewModel.UiState, events: List<MockData.MockEvent>) {
     val sel = ui.sel
     if (sel == null) {
         Text("", Modifier.fillMaxSize())
@@ -716,7 +722,7 @@ private fun PaneTitle(vm: MainViewModel, ui: MainViewModel.UiState) {
     val wdays = "日月火水木金土"
     val (sy, sm, sd) = vm.dateOf(sel.first)
     val (ey, em, ed) = vm.dateOf(sel.last)
-    val events = remember(sel, ui.year, ui.month) { paneEvents(vm, ui) }
+    val cards = remember(sel, ui.year, ui.month, events) { paneEvents(vm, ui) }
     val dateText = if (sel.first == sel.last) {
         "${sy}年 ${sm}月 ${sd}日 (${wdays[sel.first % 7]})"
     } else if (sy == ey && sm == em) {
@@ -726,7 +732,7 @@ private fun PaneTitle(vm: MainViewModel, ui: MainViewModel.UiState) {
     }
     val text = buildAnnotatedString {
         append("$dateText  ")
-        withStyle(SpanStyle(fontSize = 12.sp)) { append("${events.size}件") }
+        withStyle(SpanStyle(fontSize = 12.sp)) { append("${cards.size}件") }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = orb.text)
@@ -738,7 +744,9 @@ private fun paneEvents(vm: MainViewModel, ui: MainViewModel.UiState): List<MockD
     return sel.flatMap { i ->
         val (y, m, d) = vm.dateOf(i)
         MockData.eventsFor(y, m, d)
-    }.distinctBy { it.title }
+    // 複数日イベントを選択範囲で展開した分を畳む (同一イベント=同一 id+タイトル).
+    // 複製された同名の別イベント (別 id) は両方出す
+    }.distinctBy { it.eventId to it.title }
 }
 
 @Composable
@@ -910,7 +918,7 @@ private fun QuickPane(vm: MainViewModel, ui: MainViewModel.UiState) {
                             .padding(start = 8.dp)
                             .height(44.dp)
                             .primaryBg()
-                            .clickable { vm.closeQuick() }
+                            .clickable { vm.quickAdd(input) }
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

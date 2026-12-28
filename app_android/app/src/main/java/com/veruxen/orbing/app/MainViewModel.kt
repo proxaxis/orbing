@@ -38,6 +38,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
+    /** イベント一覧 (MockData のインメモリストア) */
+    val events: StateFlow<List<MockData.MockEvent>> = MockData.eventFlow
+
+    /** イベントの保存 (id <= 0 は新規) */
+    fun saveEvent(e: MockData.MockEvent) = MockData.saveEvent(e)
+
+    fun deleteEvent(id: Int) = MockData.deleteEvent(id)
+
+    fun duplicateEvent(id: Int) = MockData.duplicateEvent(id)
+
+    fun eventById(id: Int) = MockData.eventById(id)
+
     /** セルのイベントバー最大表示数 (個人設定) */
     fun setMaxBars(n: Int) = _ui.update { it.copy(maxBars = n.coerceIn(2, 10)) }
 
@@ -137,6 +149,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val half = maxH / 2
             it.copy(quickH = if (it.quickH < half) half else 200)
         }
+    }
+
+    /** 自然言語ペインの登録: 入力テキストをタイトルに選択日 (なければ今日) の終日予定として追加 */
+    fun quickAdd(title: String) {
+        if (title.isNotBlank()) {
+            val (y, m, d) = _ui.value.sel?.let { dateOf(it.first) } ?: MockData.MOCK_TODAY
+            saveEvent(
+                MockData.MockEvent(
+                    title.trim(), "", MockData.calendars[0].color,
+                    Triple(y, m, d), Triple(y, m, d), allDay = true, calIdx = 0,
+                ),
+            )
+        }
+        closeQuick()
     }
 
     /** 閉じたら予定一覧 (日付ペイン) に戻る — 選択日, なければ今日を表示 */
