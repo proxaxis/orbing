@@ -2,9 +2,11 @@ package com.veruxen.orbing.app
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * メイン画面の UI 状態を保持する ViewModel.
@@ -37,6 +39,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
+
+    // ---------- 認証 (Google OAuth → BFF セッション) ----------
+
+    /**
+     * @param sessionId BFF が発行したセッション (DataStore に永続化)
+     * @param grants /api/grants の認可状況 (type -> authorized)
+     * @param loginFailed 直近の OAuth が unauthorized で戻った
+     */
+    data class AuthState(
+        val sessionId: String? = null,
+        val grants: Map<String, Boolean> = emptyMap(),
+        val loginFailed: Boolean = false,
+    ) {
+        val loggedIn get() = !sessionId.isNullOrEmpty()
+    }
+
+    private val _auth = MutableStateFlow(AuthState())
+    val auth: StateFlow<AuthState> = _auth
+
+    init {
+        // 永続化されたセッションを復元し, BFF に認可状況を問い合わせる
+        viewModelScope.launch {
+            SessionStore.sessionId(getApplication()).collect { sid ->
+                _auth.update { it.copy(sessionId = sid) }
+                if (sid != null) refreshGrants()
+            }
+        }
+    }
+
+    /** BFF /api/grants で認可状況を更新する. セッション切れなら未ログイン表示に戻す */
+    fun refreshGrants() {
+        val sid = _auth.value.sessionId ?: return
+        viewModelScope.launch {
+            val res = runCatching { BffClient.grants(sid) }.getOrNull()
+            _auth.update {
+                it.copy(grants = res?.grants?.mapValues { g -> g.value.authorized } ?: emptyMap())
+            }
+        }
+    }
+
+    /** Google OAuth のディープリンク (com.veruxen.orbing.app://authorized?sid=...) を処理する */
+    fun handleDeepLink(url: String?) {
+        val parsed = BffClient.parseDeepLink(url) ?: return
+        val (authorized, sid) = parsed
+        if (authorized && sid != null) {
+            _auth.update { it.copy(loginFailed = false) }
+            viewModelScope.launch { SessionStore.save(getApplication(), sid) }
+        } else {
+            _auth.update { it.copy(loginFailed = true) }
+        }
+    }
+
+    /** BFF にログアウトを送ってからローカルのセッションを消す */
+    fun logout() {
+        val sid = _auth.value.sessionId ?: return
+        viewModelScope.launch {
+            runCatching { BffClient.logout(sid) }
+            SessionStore.clear(getApplication())
+            _auth.update { it.copy(grants = emptyMap()) }
+        }
+    }
 
     /** イベント一覧 (MockData のインメモリストア) */
     val events: StateFlow<List<MockData.MockEvent>> = MockData.eventFlow

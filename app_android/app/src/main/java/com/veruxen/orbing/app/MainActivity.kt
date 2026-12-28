@@ -9,12 +9,16 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 
 class MainActivity : ComponentActivity() {
+
+    private var vm: MainViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val vm: MainViewModel = viewModel()
+            this.vm = vm
             OrbingTheme {
                 val backStack = rememberNavBackStack(Route.Main)
-                val vm: MainViewModel = viewModel()
                 NavDisplay(
                     backStack = backStack,
                     onBack = { backStack.removeLastOrNull() },
@@ -73,5 +77,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // コールドスタートでディープリンク起動された場合
+        vm?.handleDeepLink(intent?.dataString)
+    }
+
+    /** singleTask なので OAuth コールバックは既存インスタンスの onNewIntent に届く */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        vm?.handleDeepLink(intent.dataString)
     }
 }

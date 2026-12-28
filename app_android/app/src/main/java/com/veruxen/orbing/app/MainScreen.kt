@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -952,6 +953,52 @@ private fun DrawerContent(
             color = orb.text,
             modifier = Modifier.padding(top = 16.dp),
         )
+
+        // アカウント: Google OAuth は外部ブラウザで行い, コールバックは
+        // com.veruxen.orbing.app://authorized?sid=... のディープリンクで戻る
+        val auth by vm.auth.collectAsStateWithLifecycle()
+        val uriHandler = LocalUriHandler.current
+        Column(Modifier.padding(top = 12.dp).cardBg().padding(12.dp)) {
+            if (auth.loggedIn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Fa("circle-check", Modifier.size(22.dp), size = 16.sp, color = orb.primary)
+                    Text("ログイン中", fontSize = 14.sp, color = orb.text,
+                        modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    Text("ログアウト", fontSize = 12.sp, color = orb.primary,
+                        modifier = Modifier.clickable { vm.logout() })
+                }
+                if (auth.grants.isNotEmpty()) {
+                    Text(
+                        "カレンダー: " + if (auth.grants["main"] == true) "連携済み" else "未連携",
+                        fontSize = 11.sp,
+                        color = orb.textLight,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(orb.panel, RoundedCornerShape(8.dp))
+                        .clickable { uriHandler.openUri(BffClient.loginUrl()) }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Fa("google", size = 15.sp, color = orb.text, style = FaIcons.Style.BRANDS)
+                    Text("Googleでログイン", fontSize = 14.sp, color = orb.text,
+                        modifier = Modifier.padding(start = 10.dp))
+                }
+                if (auth.loginFailed) {
+                    Text(
+                        "ログインに失敗しました. もう一度お試しください",
+                        fontSize = 11.sp,
+                        color = orb.primary,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
 
         // カレンダーリスト
         Column(Modifier.padding(top = 16.dp).cardBg().padding(12.dp)) {
