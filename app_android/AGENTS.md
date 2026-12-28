@@ -35,7 +35,7 @@ Orbit Calendar のネイティブ Android アプリ (Kotlin リライト版). `c
 
 ```bash
 export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037
-ADB="~/.local/bin/adb -s 192.168.137.74:40017"   # シリアルは adb devices の最新出力から取る
+ADB="~/.local/bin/adb -s 192.168.137.74:38981"   # シリアルは adb devices の最新出力から取る (ワイヤレスデバッグのポートは端末側で変わる)
 ```
 
 ### ビルドからインストールまで
@@ -46,7 +46,7 @@ ADB="~/.local/bin/adb -s 192.168.137.74:40017"   # シリアルは adb devices �
 ```
 
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE` が出たら署名が違う. `adb uninstall com.veruxen.orbing.app` してから install し直す
-- `adb start-server` / `connect` / `pair` / `kill-server` は禁止. `adb devices` が空や "cannot connect" / "protocol fault" なら `pkill -f fork-server` して再試行, 駄目ならトンネル切断なのでユーザーに `galserver.bat rtunnel` の実行を依頼する
+- `adb start-server` / `connect` / `pair` / `kill-server` は禁止. `adb devices` が空や "cannot connect" / "protocol fault" なら `pkill -f fork-server` して再試行, 駄目ならトンネル切断なのでユーザーに依頼する (PC 側は `adbtunnel.bat` を最小化ウィンドウで常駐起動, 切断時は自動再接続)
 
 ### 画面の確認 (スクリーンショットベースで検証する)
 
