@@ -48,26 +48,61 @@ val LocalOrbingColors = staticCompositionLocalOf<OrbingColors> {
 val orb: OrbingColors
     @Composable get() = LocalOrbingColors.current
 
+/** ライトパレット — values/colors.xml と同じ値を持つ (個人設定で明示切替できるよう Kotlin 側にも定義) */
+private val LightPalette = OrbingColors(
+    bg = Color(0xFFFFFFFF),
+    panel = Color(0xFFF1F2F4),
+    divider = Color(0xFFE2E4E8),
+    text = Color(0xFF1B1B1B),
+    textLight = Color(0xFF8A8F98),
+    textOnPrimary = Color(0xFFFFFFFF),
+    selBg = Color(0xFFFAD4D4),
+    todayCell = Color(0xFFDCEDC8),
+    overlay = Color(0xB3FFFFFF),
+    sunday = Color(0xFFD64541),
+    saturday = Color(0xFF3B6BD6),
+    primary = Color(0xFFEF5350),
+    primaryDark = Color(0xFFD64541),
+    todayNum = Color(0xFF3FA45B),
+    accentBlue = Color(0xFF5B8DEF),
+)
+
+/** ダークパレット — values-night/colors.xml と同じ値 */
+private val DarkPalette = OrbingColors(
+    bg = Color(0xFF1A1A1A),
+    panel = Color(0xFF333333),
+    divider = Color(0xFF4D4D4D),
+    text = Color(0xFFFFFFFF),
+    textLight = Color(0xFF666666),
+    textOnPrimary = Color(0xFFFFFFFF),
+    selBg = Color(0xFF4A3030),
+    todayCell = Color(0xFF2E4030),
+    overlay = Color(0xB3000000),
+    sunday = Color(0xFFD64541),
+    saturday = Color(0xFF3B6BD6),
+    primary = Color(0xFFEF5350),
+    primaryDark = Color(0xFFD64541),
+    todayNum = Color(0xFF3FA45B),
+    accentBlue = Color(0xFF5B8DEF),
+)
+
+/** 個人設定のテーマを解決してダーク表示にするか */
 @Composable
-fun OrbingTheme(content: @Composable () -> Unit) {
-    val colors = OrbingColors(
-        bg = colorResource(R.color.bg),
-        panel = colorResource(R.color.panel),
-        divider = colorResource(R.color.divider),
-        text = colorResource(R.color.text),
-        textLight = colorResource(R.color.text_light),
-        textOnPrimary = colorResource(R.color.text_on_primary),
-        selBg = colorResource(R.color.sel_bg),
-        todayCell = colorResource(R.color.today_cell),
-        overlay = colorResource(R.color.overlay),
-        sunday = colorResource(R.color.sunday),
-        saturday = colorResource(R.color.saturday),
-        primary = colorResource(R.color.primary),
-        primaryDark = colorResource(R.color.primary_dark),
-        todayNum = Color(0xFF3FA45B),
-        accentBlue = Color(0xFF5B8DEF),
-    )
-    val scheme = if (isSystemInDarkTheme()) {
+fun isOrbingDark(theme: String): Boolean = when (theme) {
+    "LIGHT" -> false
+    "DARK" -> true
+    else -> isSystemInDarkTheme()
+}
+
+/** テーマ名を解決したパレット (OrbingTheme 外でも色が必要な場合用) */
+@Composable
+fun orbingPalette(theme: String): OrbingColors = if (isOrbingDark(theme)) DarkPalette else LightPalette
+
+@Composable
+fun OrbingTheme(theme: String = "SYSTEM", content: @Composable () -> Unit) {
+    val dark = isOrbingDark(theme)
+    val colors = if (dark) DarkPalette else LightPalette
+    val scheme = if (dark) {
         darkColorScheme(
             primary = colors.primary,
             onPrimary = colors.textOnPrimary,

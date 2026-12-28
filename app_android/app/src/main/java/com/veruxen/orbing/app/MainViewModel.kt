@@ -58,12 +58,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _auth = MutableStateFlow(AuthState())
     val auth: StateFlow<AuthState> = _auth
 
+    // ---------- 個人設定 (DataStore 永続化) ----------
+
+    private val _prefs = MutableStateFlow(UserPrefs())
+    val prefs: StateFlow<UserPrefs> = _prefs
+
+    /** 設定を更新して DataStore に永続化する */
+    fun updatePrefs(transform: (UserPrefs) -> UserPrefs) {
+        val next = transform(_prefs.value)
+        _prefs.value = next
+        if (next.maxBars != _ui.value.maxBars) {
+            _ui.update { it.copy(maxBars = next.maxBars.coerceIn(2, 10)) }
+        }
+        viewModelScope.launch { PrefsStore.save(getApplication(), next) }
+    }
+
+    /** アイコンピッカーの選択履歴 (先頭が最新, 最大48件) */
+    fun recordEmoji(char: String) = updatePrefs {
+        it.copy(emojiHistory = (listOf(char) + it.emojiHistory.filter { c -> c != char }).take(48))
+    }
+
+    /** 設定を全て初期値に戻す */
+    fun resetPrefs() {
+        val d = UserPrefs()
+        _prefs.value = d
+        _ui.update { it.copy(maxBars = d.maxBars) }
+        viewModelScope.launch { PrefsStore.reset(getApplication()) }
+    }
+
     init {
         // 永続化されたセッションを復元し, BFF に認可状況を問い合わせる
         viewModelScope.launch {
             SessionStore.sessionId(getApplication()).collect { sid ->
                 _auth.update { it.copy(sessionId = sid) }
                 if (sid != null) refreshGrants()
+            }
+        }
+        // 永続化された個人設定を復元する
+        viewModelScope.launch {
+            PrefsStore.prefs(getApplication()).collect { p ->
+                _prefs.value = p
+                if (p.maxBars != _ui.value.maxBars) _ui.update { it.copy(maxBars = p.maxBars) }
             }
         }
     }
@@ -114,7 +149,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun eventById(id: Int) = MockData.eventById(id)
 
     /** セルのイベントバー最大表示数 (個人設定) */
-    fun setMaxBars(n: Int) = _ui.update { it.copy(maxBars = n.coerceIn(2, 10)) }
+    fun setMaxBars(n: Int) = updatePrefs { it.copy(maxBars = n.coerceIn(2, 10)) }
 
     // ---------- 月移動 ----------
 
@@ -147,10 +182,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun select(idx: Int) = _ui.update { it.copy(sel = idx..idx) }
     fun selectRange(lo: Int, hi: Int) = _ui.update { it.copy(sel = lo..hi) }
 
+    /** 選択中セルをカスタム休日に登録/解除する (日付の右クリックメニュー) */
+    fun toggleCustomHoliday() {
+        val idx = _ui.value.sel?.first ?: return
+        val (y, m, d) = dateOf(idx)
+        val key = "%04d-%02d-%02d".format(y, m, d)
+        updatePrefs { p ->
+            p.copy(customHolidays = if (key in p.customHolidays) p.customHolidays - key else p.customHolidays + key)
+        }
+    }
+
+    /** 選択中セルがカスタム休日か */
+    fun selIsCustomHoliday(): Boolean {
+        val idx = _ui.value.sel?.first ?: return false
+        val (y, m, d) = dateOf(idx)
+        return "%04d-%02d-%02d".format(y, m, d) in _prefs.value.customHolidays
+    }
+
     /** 平坦化インデックス -> (日付, 年, 月). 月外セルは隣月を返す */
     fun dateOf(idx: Int): Triple<Int, Int, Int> {
         val st = _ui.value
-        val weeks = MockData.weeksOf(st.year, st.month)
+        val weeks = MockData.weeksOf(st.year, st.month, _prefs.value.firstDayOfWeek)
         val day = weeks[idx / 7][idx % 7]
         val (py, pm) = if (st.month == 1) st.year - 1 to 12 else st.year to st.month - 1
         val (ny, nm) = if (st.month == 12) st.year + 1 to 1 else st.year to st.month + 1
@@ -163,7 +215,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun todayIdx(): Int {
         val st = _ui.value
-        val weeks = MockData.weeksOf(st.year, st.month)
+        val weeks = MockData.weeksOf(st.year, st.month, _prefs.value.firstDayOfWeek)
         weeks.forEachIndexed { wi, week ->
             week.forEachIndexed { col, day -> if (day.today) return wi * 7 + col }
         }

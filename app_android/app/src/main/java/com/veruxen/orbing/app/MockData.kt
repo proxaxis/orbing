@@ -23,6 +23,8 @@ object MockData {
     val eventIdx: Int = -1,
     /** タイトルテキストを出すか (帯の途中セルでは false で繰り返さない) */
     val showLabel: Boolean = true,
+    /** 時間指定イベントのバーか (バースタイル DOT 設定で使う) */
+    val timed: Boolean = false,
   )
 
   data class Day(
@@ -31,6 +33,8 @@ object MockData {
     val today: Boolean,
     val sel: Boolean,
     val bars: List<Bar>,
+    /** セルが指す実日付 (年, 月, 日). 祝日判定やカスタム休日で使う */
+    val ymd: Triple<Int, Int, Int> = Triple(0, 0, 0),
   )
 
   /** 時間列のパーツ (実アプリ DateEventsViewEventCard の timeParts に相当) */
@@ -48,6 +52,8 @@ object MockData {
     val sub: String,
     /** 対応する MockEvent の id. 手書きバー由来は -1 */
     val eventId: Int = -1,
+    /** イベントアイコン (絵文字) */
+    val icon: String = "",
   )
 
   /** ペイン表示用モックイベント. end は表示上の最終日 (終日の排他終端は解消済み) */
@@ -63,6 +69,8 @@ object MockData {
     val id: Int = 0,
     /** 保存先カレンダー (calendars の添字) */
     val calIdx: Int = 0,
+    /** イベントアイコン (絵文字. 実アプリの extendedProperties.shared.icon 相当) */
+    val icon: String = "",
   )
 
   data class Weather(val icon: String, val text: String, val max: Int, val min: Int)
@@ -155,7 +163,8 @@ object MockData {
         // 手書きバー (eventIdx<0) の省略ラベルが同じイベントを指していれば重複させない.
         // イベント同士 (複製など) は同一タイトルでも別バーとして出す
         if (list.none { b -> b.eventIdx < 0 && e.title.startsWith(b.label) }) {
-          list += Bar(e.title, e.color, contL = cmpDay(d, e.start) > 0, contR = cmpDay(d, e.end) < 0, eventIdx = e.id)
+          val label = if (e.icon.isEmpty()) e.title else "${e.icon} ${e.title}"
+          list += Bar(label, e.color, contL = cmpDay(d, e.start) > 0, contR = cmpDay(d, e.end) < 0, eventIdx = e.id, timed = !e.allDay)
         }
         d = addDays(d, 1)
       }
@@ -163,10 +172,12 @@ object MockData {
     return m
   }
 
-  /** 任意の年月の週セル列を生成する. イベントバーは monthWeeks のデータを日付で引き継ぐ */
-  fun weeksOf(year: Int, month: Int): List<List<Day>> {
+  /** 任意の年月の週セル列を生成する. イベントバーは monthWeeks のデータを日付で引き継ぐ.
+   *  weekStart は週の開始曜日 (0=日曜..6=土曜, 個人設定の週の開始曜日) */
+  fun weeksOf(year: Int, month: Int, weekStart: Int = 0): List<List<Day>> {
     val cal = java.util.Calendar.getInstance().apply { set(year, month - 1, 1) }
     val firstDow = cal.get(java.util.Calendar.DAY_OF_WEEK) - 1 // 日曜=0
+    val lead = (firstDow - weekStart + 7) % 7
     val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
     val prevDays =
       java.util.Calendar
@@ -179,9 +190,9 @@ object MockData {
     val evts = events
     val barMap = barMapOf(evts)
     val cells = mutableListOf<Day>()
-    for (i in 0 until firstDow) {
-      val d = prevDays - firstDow + 1 + i
-      cells.add(Day(d, off = true, today = false, sel = false, bars = barMap[Triple(py, pm, d)] ?: emptyList()))
+    for (i in 0 until lead) {
+      val d = prevDays - lead + 1 + i
+      cells.add(Day(d, off = true, today = false, sel = false, bars = barMap[Triple(py, pm, d)] ?: emptyList(), ymd = Triple(py, pm, d)))
     }
     for (d in 1..days) {
       cells.add(
@@ -191,12 +202,13 @@ object MockData {
           today = MOCK_TODAY == Triple(year, month, d),
           sel = false,
           bars = barMap[Triple(year, month, d)] ?: emptyList(),
+          ymd = Triple(year, month, d),
         ),
       )
     }
     var nd = 1
     while (cells.size % 7 != 0) {
-      cells.add(Day(nd, off = true, today = false, sel = false, bars = barMap[Triple(ny, nm, nd)] ?: emptyList()))
+      cells.add(Day(nd, off = true, today = false, sel = false, bars = barMap[Triple(ny, nm, nd)] ?: emptyList(), ymd = Triple(ny, nm, nd)))
       nd++
     }
     // 複数日イベントが週内で同じレーンに並ぶよう, 各行のバーを詰め直す
@@ -230,6 +242,17 @@ object MockData {
         }
     }
   }
+
+  /** 日本の祝日 (モック期間のみ). 個人設定の祝日色で日付数字を色付けする */
+  val JP_HOLIDAYS: Set<Triple<Int, Int, Int>> =
+    setOf(
+      Triple(2027, 1, 1),   // 元日
+      Triple(2027, 1, 11),  // 成人の日 (第2月曜)
+      Triple(2027, 2, 11),  // 建国記念の日
+      Triple(2027, 2, 23),  // 天皇誕生日
+    )
+
+  fun isHoliday(y: Int, m: Int, d: Int): Boolean = Triple(y, m, d) in JP_HOLIDAYS
 
   private fun cmpDay(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int =
     compareValuesBy(a, b, { it.first }, { it.second }, { it.third })
@@ -349,7 +372,7 @@ object MockData {
             else if (last) listOf(TimePart.Bar, TimePart.Text(e.endTime), TimePart.ArrowDown)
             else listOf(TimePart.Bar, TimePart.Text("終日"), TimePart.Bar)
           }
-        PaneEvent(parts, e.color, e.title, e.sub, e.id)
+        PaneEvent(parts, e.color, e.title, e.sub, e.id, e.icon)
       } + barOnly
   }
 

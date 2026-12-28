@@ -86,6 +86,7 @@ object FaIcons {
         "rotate" to '',
         "rotate-left" to '',
         "share-nodes" to '',
+        "shuffle" to '\uf074',
         "shield-halved" to '',
         "sliders" to '',
         "square" to '',

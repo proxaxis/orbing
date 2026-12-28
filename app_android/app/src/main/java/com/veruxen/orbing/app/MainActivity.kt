@@ -3,6 +3,12 @@ package com.veruxen.orbing.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -17,7 +23,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: MainViewModel = viewModel()
             this.vm = vm
-            OrbingTheme {
+            val theme by vm.prefs.collectAsStateWithLifecycle()
+            SyncSystemBars(theme.theme)
+            OrbingTheme(theme = theme.theme) {
                 val backStack = rememberNavBackStack(Route.Main)
                 NavDisplay(
                     backStack = backStack,
@@ -85,5 +93,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         vm?.handleDeepLink(intent.dataString)
+    }
+
+    /** 個人設定のテーマに合わせてステータスバー/ナビバーを更新する */
+    @Composable
+    private fun SyncSystemBars(theme: String) {
+        val dark = isOrbingDark(theme)
+        val colors = orbingPalette(theme)
+        SideEffect {
+            window.statusBarColor = colors.bg.toArgb()
+            window.navigationBarColor = colors.bg.toArgb()
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
 }

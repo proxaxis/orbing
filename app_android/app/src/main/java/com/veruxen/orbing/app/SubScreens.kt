@@ -1,6 +1,7 @@
 package com.veruxen.orbing.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -226,7 +228,8 @@ fun EventDetailScreen(eventId: Int, vm: MainViewModel, onBack: () -> Unit, onNav
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Fa("thumbtack", Modifier.size(18.dp), size = 15.sp)
-                Text(ev.title, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                Text(if (ev.icon.isEmpty()) ev.title else "${ev.icon} ${ev.title}",
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold,
                     color = orb.text, modifier = Modifier.padding(start = 10.dp))
             }
             Row(Modifier.padding(top = 10.dp).padding(horizontal = 16.dp)) {
@@ -338,6 +341,9 @@ fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () ->
     var ordinal by remember { mutableIntStateOf(0) }
     var holiday by remember { mutableIntStateOf(0) }
     var savedToast by remember { mutableStateOf(false) }
+    var icon by remember { mutableStateOf(editing?.icon ?: "") }
+    var iconPickerOpen by remember { mutableStateOf(false) }
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
 
     ScreenFrame(
         title = when (mode) {
@@ -352,6 +358,7 @@ fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () ->
             else -> "新しいイベントを作成します"
         },
     ) {
+        Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -362,10 +369,14 @@ fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () ->
             // アイコンとタイトル
             FormLabel("アイコンとタイトル")
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // 絵文字ピッカーでアイコンを選択 (実アプリ EmojiSelecter 相当)
                 Box(
-                    Modifier.size(44.dp).background(orb.primary, RoundedCornerShape(10.dp)),
+                    Modifier
+                        .size(44.dp)
+                        .background(orb.primary, RoundedCornerShape(10.dp))
+                        .clickable { iconPickerOpen = true },
                     contentAlignment = Alignment.Center,
-                ) { Text("📌", fontSize = 20.sp) }
+                ) { Text(icon.ifEmpty { "📌" }, fontSize = 20.sp) }
                 var t by remember { mutableStateOf(title) }
                 FormField(t, { title = it; t = it }, hint = "イベントのタイトル",
                     fontSize = 15, modifier = Modifier.padding(start = 8.dp))
@@ -860,6 +871,7 @@ fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () ->
                                         endTime = if (et[0] >= 0) "%02d:%02d".format(et[0], et[1]) else "00:00",
                                         id = editing?.id ?: 0,
                                         calIdx = selectedCal,
+                                        icon = icon,
                                     ),
                                 )
                             }
@@ -876,6 +888,28 @@ fun EventFormScreen(mode: String, eventId: Int, vm: MainViewModel, onBack: () ->
                     )
                 }
             }
+        }
+        // 絵文字アイコンピッカー (モーダル)
+        if (iconPickerOpen) {
+            EmojiPickerDialog(
+                current = icon,
+                history = prefs.emojiHistory,
+                overrides = prefs.emojiOverrides,
+                onPick = { c ->
+                    icon = c
+                    vm.recordEmoji(c)
+                    iconPickerOpen = false
+                },
+                onOverride = { c, cat ->
+                    vm.updatePrefs { p ->
+                        p.copy(emojiOverrides =
+                            if (cat.isEmpty()) p.emojiOverrides - c
+                            else p.emojiOverrides + (c to cat))
+                    }
+                },
+                onDismiss = { iconPickerOpen = false },
+            )
+        }
         }
     }
 }
@@ -1367,29 +1401,87 @@ fun SetAlarmsScreen(onBack: () -> Unit) {
 }
 
 // ---------- 個人設定 ----------
+private val CFG_COLORS = listOf(0xFFD64541, 0xFF3B6BD6, 0xFF3FA45B, 0xFF9C6B57, 0xFFE65100, 0xFF8E24AA)
 
-private data class ConfigSection(val icon: String, val title: String, val body: List<Pair<String, String>>)
+/** 設定セクションの小見出し */
+@Composable
+private fun CfgLabel(text: String) {
+    Text(text, fontSize = 11.sp, color = orb.textLight,
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+}
+
+/** 選択肢チップ (実アプリのセグメント選択相当) */
+@Composable
+private fun OptionChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    Row {
+        options.forEachIndexed { i, (value, label) ->
+            val sel = value == selected
+            Box(
+                Modifier
+                    .padding(end = 6.dp)
+                    .background(if (sel) orb.primary else orb.panel, RoundedCornerShape(8.dp))
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    label,
+                    fontSize = 12.sp,
+                    color = if (sel) orb.textOnPrimary else orb.text,
+                )
+            }
+        }
+    }
+}
+
+/** 説明付きの設定行 (ラベル + 右側コントロール) */
+@Composable
+private fun CfgTextRow(icon: String, label: String, value: String, valueColor: Color = orb.accentBlue, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Fa(icon, Modifier.size(18.dp), size = 13.sp)
+        Text(label, fontSize = 14.sp, color = orb.text,
+            modifier = Modifier.weight(1f).padding(start = 10.dp))
+        Text(value, fontSize = 13.sp, color = valueColor)
+    }
+}
+
+/** 色選択 (プリセットの丸スウォッチ) */
+@Composable
+private fun ColorPref(label: String, color: Long, onPick: (Long) -> Unit) {
+    CfgLabel(label)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CFG_COLORS.forEach { c ->
+            val sel = c == color
+            Box(
+                Modifier
+                    .padding(end = 8.dp)
+                    .size(24.dp)
+                    .background(Color(c), androidx.compose.foundation.shape.CircleShape)
+                    .then(
+                        if (sel) Modifier.border(2.dp, orb.text, androidx.compose.foundation.shape.CircleShape)
+                        else Modifier,
+                    )
+                    .clickable { onPick(c) },
+            )
+        }
+    }
+}
 
 @Composable
 fun ConfigScreen(vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val sections = remember {
-        listOf(
-            ConfigSection("sliders", "アラーム", listOf("link" to "アラームを管理", "clock" to "デフォルトのアラート: 10分前 音")),
-            ConfigSection("eye", "表示", listOf("palette" to "テーマ", "globe" to "言語", "calendar-days" to "週の開始曜日", "layer-group" to "セルのイベント最大表示数")),
-            ConfigSection("calendar-days", "カレンダー", listOf("square-check" to "週末を表示", "square-check" to "祝日を表示")),
-            ConfigSection("image", "写真共有", listOf("link" to "アルバム連携")),
-            ConfigSection("users", "連絡先連携", listOf("link" to "連絡先を接続")),
-            ConfigSection("microsoft", "Teams 連携", listOf("link" to "Teams を接続")),
-            ConfigSection("cloud", "天気", listOf("location-dot" to "地域設定")),
-            ConfigSection("arrows-rotate", "クラウド同期", listOf("rotate" to "同期間隔")),
-            ConfigSection("robot", "解析モデル", listOf("gear" to "モデル設定")),
-            ConfigSection("bell", "通知設定", listOf("clock" to "通知タイミング")),
-            ConfigSection("rotate", "同期設定", listOf("arrows-rotate" to "同期設定を開く")),
-            ConfigSection("database", "データ管理", listOf("trash" to "キャッシュを削除")),
-        )
-    }
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val auth by vm.auth.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     var openIdx by remember { mutableIntStateOf(0) }
+    var infoMsg by remember { mutableStateOf("") }
+    val loggedIn = auth.sessionId != null
+
     ScreenFrame(title = "個人設定", onBack = onBack) {
         Column(
             Modifier
@@ -1397,30 +1489,88 @@ fun ConfigScreen(vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) 
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {
-            sections.forEachIndexed { i, sec ->
+            if (infoMsg.isNotEmpty()) {
+                Text(infoMsg, fontSize = 12.sp, color = orb.primaryDark,
+                    modifier = Modifier.padding(bottom = 4.dp))
+            }
+            val sections = listOf(
+                Triple("user", "アカウント", 0),
+                Triple("eye", "表示", 1),
+                Triple("calendar-days", "カレンダー", 2),
+                Triple("image", "写真共有", 3),
+                Triple("users", "連絡先連携", 4),
+                Triple("microsoft", "Teams 連携", 5),
+                Triple("cloud", "天気", 6),
+                Triple("cloud-arrow-down", "クラウド同期", 7),
+                Triple("robot", "解析モデル", 8),
+                Triple("bell", "通知", 9),
+                Triple("alarm-clock", "アラーム", 10),
+                Triple("rotate", "同期", 11),
+                Triple("database", "データ管理", 12),
+            )
+            sections.forEach { (icon, title, i) ->
                 val open = openIdx == i
                 Column(Modifier.padding(top = 8.dp).cardBg().padding(12.dp)) {
                     Row(
                         Modifier.fillMaxWidth().clickable { openIdx = if (open) -1 else i },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Fa(sec.icon, Modifier.size(20.dp), size = 15.sp)
-                        Text(sec.title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        Fa(icon, Modifier.size(20.dp), size = 15.sp)
+                        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                             color = orb.text, modifier = Modifier.weight(1f).padding(start = 10.dp))
                         Fa(if (open) "chevron-up" else "chevron-down",
                             Modifier.size(18.dp), size = 13.sp)
                     }
                     if (open) {
-                        Column(Modifier.padding(top = 10.dp)) {
-                            sec.body.forEach { (icon, label) ->
-                                if (label == "セルのイベント最大表示数") {
+                        Column(Modifier.padding(top = 6.dp)) {
+                            when (i) {
+                                // ---------- アカウント ----------
+                                0 -> {
+                                    if (!loggedIn) {
+                                        Text("ログインしていません", fontSize = 12.sp, color = orb.textLight)
+                                        CfgTextRow("google", "Googleでログイン", "") {
+                                            uriHandler.openUri(BffClient.loginUrl())
+                                        }
+                                    } else {
+                                        CfgTextRow("circle-check", "状態", "ログイン中", valueColor = orb.todayNum)
+                                        CfgTextRow("user", "アカウントを変更", "") {
+                                            uriHandler.openUri(BffClient.loginUrl(auth.sessionId))
+                                        }
+                                        CfgTextRow("door-open", "ログアウト", "") { vm.logout() }
+                                    }
+                                }
+                                // ---------- 表示 ----------
+                                1 -> {
+                                    CfgLabel("テーマ")
+                                    OptionChips(
+                                        listOf("SYSTEM" to "自動", "LIGHT" to "ライト", "DARK" to "ダーク"),
+                                        prefs.theme,
+                                    ) { v -> vm.updatePrefs { it.copy(theme = v) } }
+                                    CfgLabel("週の開始曜日")
+                                    OptionChips(
+                                        listOf("0" to "日曜", "1" to "月曜", "6" to "土曜"),
+                                        prefs.firstDayOfWeek.toString(),
+                                    ) { v -> vm.updatePrefs { it.copy(firstDayOfWeek = v.toInt()) } }
+                                    CfgLabel("セルの高さ")
+                                    OptionChips(
+                                        listOf("VARIABLE" to "可変", "FIXED" to "固定"),
+                                        prefs.cellHeightMode,
+                                    ) { v -> vm.updatePrefs { it.copy(cellHeightMode = v) } }
+                                    CfgLabel("終日イベントバー")
+                                    OptionChips(
+                                        listOf("FILL" to "塗りつぶし", "DOT" to "ドット"),
+                                        prefs.allDayBarStyle,
+                                    ) { v -> vm.updatePrefs { it.copy(allDayBarStyle = v) } }
+                                    CfgLabel("時間指定イベントバー")
+                                    OptionChips(
+                                        listOf("FILL" to "塗りつぶし", "DOT" to "ドット"),
+                                        prefs.timedBarStyle,
+                                    ) { v -> vm.updatePrefs { it.copy(timedBarStyle = v) } }
+                                    CfgLabel("セルのイベント最大表示数")
                                     Row(
-                                        Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 8.dp),
+                                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Fa(icon, Modifier.size(18.dp), size = 13.sp)
-                                        Text(label, fontSize = 14.sp, color = orb.text,
-                                            modifier = Modifier.weight(1f).padding(start = 10.dp))
                                         FaButton("minus", onClick = { vm.setMaxBars(ui.maxBars - 1) },
                                             boxSize = 30.dp, size = 12.sp)
                                         Text("${ui.maxBars}件", fontSize = 14.sp, color = orb.text,
@@ -1428,32 +1578,296 @@ fun ConfigScreen(vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) 
                                         FaButton("plus", onClick = { vm.setMaxBars(ui.maxBars + 1) },
                                             boxSize = 30.dp, size = 12.sp)
                                     }
-                                } else {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (label == "アラームを管理") {
-                                                Modifier.clickable { onNav(Route.SetAlarms) }
-                                            } else Modifier,
-                                        )
-                                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Fa(icon, Modifier.size(18.dp), size = 13.sp)
-                                    Text(
-                                        label,
-                                        fontSize = 14.sp,
-                                        color = if (label == "アラームを管理") orb.accentBlue else orb.text,
-                                        modifier = Modifier.padding(start = 10.dp),
-                                    )
+                                    CfgLabel("クイック登録ボタン")
+                                    OptionChips(
+                                        listOf("右" to "右下", "左" to "左下"),
+                                        if (prefs.fabLeft) "左" else "右",
+                                    ) { v -> vm.updatePrefs { it.copy(fabLeft = v == "左") } }
                                 }
+                                // ---------- カレンダー ----------
+                                2 -> {
+                                    CfgLabel("休日にする曜日")
+                                    Row {
+                                        (0..6).forEach { dow ->
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier.padding(end = 2.dp),
+                                            ) {
+                                                Checkbox(
+                                                    checked = dow in prefs.weekendDays,
+                                                    onCheckedChange = { on ->
+                                                        vm.updatePrefs { p ->
+                                                            p.copy(weekendDays =
+                                                                if (on) p.weekendDays + dow
+                                                                else p.weekendDays - dow)
+                                                        }
+                                                    },
+                                                    colors = CheckboxDefaults.colors(checkedColor = orb.primary),
+                                                )
+                                                Text(
+                                                    prefs.weekdayLabels.getOrElse(dow) { "" },
+                                                    fontSize = 10.sp, color = orb.text,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    ColorPref("週末曜日の色", prefs.weekendColor) {
+                                        c -> vm.updatePrefs { it.copy(weekendColor = c) }
+                                    }
+                                    ColorPref("祝日の色", prefs.holidayColor) {
+                                        c -> vm.updatePrefs { it.copy(holidayColor = c) }
+                                    }
+                                    ColorPref("カスタム休日の色", prefs.customHolidayColor) {
+                                        c -> vm.updatePrefs { it.copy(customHolidayColor = c) }
+                                    }
+                                    CfgLabel("曜日ラベル")
+                                    Row {
+                                        (0..6).forEach { dow ->
+                                            var t by remember(dow, prefs.weekdayLabels[dow]) {
+                                                mutableStateOf(prefs.weekdayLabels[dow])
+                                            }
+                                            BasicTextField(
+                                                value = t,
+                                                onValueChange = { v ->
+                                                    t = v.take(2)
+                                                    vm.updatePrefs { p ->
+                                                        p.copy(weekdayLabels = p.weekdayLabels
+                                                            .mapIndexed { j, s -> if (j == dow) t else s })
+                                                    }
+                                                },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    fontSize = 12.sp, color = orb.text,
+                                                    textAlign = TextAlign.Center,
+                                                ),
+                                                modifier = Modifier
+                                                    .padding(end = 4.dp)
+                                                    .width(34.dp)
+                                                    .fieldBorder()
+                                                    .padding(vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                    CfgLabel("カスタム休日")
+                                    if (prefs.customHolidays.isEmpty()) {
+                                        Text("日付を長押ししたメニューから登録できます",
+                                            fontSize = 12.sp, color = orb.textLight)
+                                    } else {
+                                        prefs.customHolidays.sorted().forEach { key ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(key, fontSize = 13.sp, color = orb.text,
+                                                    modifier = Modifier.weight(1f))
+                                                FaButton("xmark", onClick = {
+                                                    vm.updatePrefs { it.copy(customHolidays = it.customHolidays - key) }
+                                                }, boxSize = 26.dp, size = 10.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                                // ---------- 写真共有 / 連絡先 / Teams ----------
+                                3 -> IntegrationSection(
+                                    auth, "photo-sharing", "Google フォト",
+                                    loggedIn, uriHandler,
+                                )
+                                4 -> IntegrationSection(
+                                    auth, "people", "連絡先 (Google People)",
+                                    loggedIn, uriHandler,
+                                )
+                                5 -> IntegrationSection(
+                                    auth, "microsoft", "Microsoft Teams",
+                                    loggedIn, uriHandler,
+                                )
+                                // ---------- 天気 ----------
+                                6 -> {
+                                    CfgLabel("地域")
+                                    var loc by remember(prefs.weatherLocation) {
+                                        mutableStateOf(prefs.weatherLocation)
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().fieldBorder().padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        BasicTextField(
+                                            value = loc,
+                                            onValueChange = { loc = it },
+                                            singleLine = true,
+                                            textStyle = TextStyle(fontSize = 13.sp, color = orb.text),
+                                            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                                            decorationBox = { inner ->
+                                                Box {
+                                                    if (loc.isEmpty()) Text("例: 東京",
+                                                        fontSize = 13.sp, color = orb.textLight)
+                                                    inner()
+                                                }
+                                            },
+                                        )
+                                        Text("保存", fontSize = 12.sp, color = orb.accentBlue,
+                                            modifier = Modifier
+                                                .clickable {
+                                                    vm.updatePrefs { it.copy(weatherLocation = loc.trim()) }
+                                                    infoMsg = "天気の地域を保存しました"
+                                                }
+                                                .padding(4.dp))
+                                    }
+                                    Text("月ビューの天気アイコンに使う地域",
+                                        fontSize = 11.sp, color = orb.textLight,
+                                        modifier = Modifier.padding(top = 6.dp))
+                                }
+                                // ---------- クラウド同期 ----------
+                                7 -> {
+                                    val driveOk = auth.grants["drive"] == true
+                                    CfgTextRow("cloud", "Google ドライブ",
+                                        when {
+                                            !loggedIn -> "ログインが必要です"
+                                            driveOk -> "連携済み"
+                                            else -> "未連携"
+                                        },
+                                        valueColor = if (driveOk) orb.todayNum else orb.textLight)
+                                    if (loggedIn && !driveOk) {
+                                        CfgTextRow("link", "ドライブを連携", "") {
+                                            uriHandler.openUri(
+                                                BffClient.additionalAuthUrl("drive", auth.sessionId))
+                                        }
+                                    }
+                                    CfgLabel("設定同期の間隔")
+                                    OptionChips(
+                                        listOf("5分" to "5分", "15分" to "15分", "30分" to "30分", "1時間" to "1時間"),
+                                        prefs.syncInterval,
+                                    ) { v -> vm.updatePrefs { it.copy(syncInterval = v) } }
+                                }
+                                // ---------- 解析モデル ----------
+                                8 -> {
+                                    CfgLabel("モデル")
+                                    OptionChips(
+                                        listOf("標準モデル" to "標準モデル", "軽量モデル" to "軽量モデル"),
+                                        prefs.llmModel,
+                                    ) { v -> vm.updatePrefs { it.copy(llmModel = v) } }
+                                    var installed by remember { mutableStateOf(false) }
+                                    if (installed) {
+                                        CfgTextRow("circle-check", "状態", "インストール済み",
+                                            valueColor = orb.todayNum)
+                                        CfgTextRow("trash", "アンインストール", "") {
+                                            installed = false
+                                            infoMsg = "解析モデルをアンインストールしました"
+                                        }
+                                    } else {
+                                        CfgTextRow("cloud-arrow-down", "モデルをインストール", "") {
+                                            installed = true
+                                            infoMsg = "解析モデルをインストールしました"
+                                        }
+                                    }
+                                    Text("自然言語での予定登録に使う解析モデル",
+                                        fontSize = 11.sp, color = orb.textLight,
+                                        modifier = Modifier.padding(top = 6.dp))
+                                }
+                                // ---------- 通知 ----------
+                                9 -> {
+                                    CfgLabel("通知時刻")
+                                    var nt by remember(prefs.notifyTime) {
+                                        mutableStateOf(prefs.notifyTime)
+                                    }
+                                    Row(
+                                        Modifier.width(100.dp).fieldBorder().padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        BasicTextField(
+                                            value = nt,
+                                            onValueChange = {
+                                                nt = it.filter { c -> c.isDigit() || c == ':' }.take(5)
+                                            },
+                                            singleLine = true,
+                                            textStyle = TextStyle(
+                                                fontSize = 13.sp, color = orb.text,
+                                                textAlign = TextAlign.Center,
+                                            ),
+                                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                                        )
+                                    }
+                                    CfgTextRow("floppy-disk", "時刻を保存", "") {
+                                        vm.updatePrefs { it.copy(notifyTime = nt) }
+                                        infoMsg = "通知時刻を保存しました"
+                                    }
+                                    Text("タスクの通知を送る時刻 (HH:MM)",
+                                        fontSize = 11.sp, color = orb.textLight)
+                                }
+                                // ---------- アラーム ----------
+                                10 -> {
+                                    CfgLabel("デフォルトのアラート")
+                                    OptionChips(
+                                        listOf("なし" to "なし", "0分" to "0分", "5分" to "5分",
+                                            "10分" to "10分", "15分" to "15分", "30分" to "30分"),
+                                        prefs.alarmDefault,
+                                    ) { v -> vm.updatePrefs { it.copy(alarmDefault = v) } }
+                                    CfgTextRow("sliders", "アラームを管理", "") {
+                                        onNav(Route.SetAlarms)
+                                    }
+                                }
+                                // ---------- 同期 ----------
+                                11 -> {
+                                    Row(
+                                        Modifier
+                                            .padding(top = 6.dp)
+                                            .height(40.dp)
+                                            .primaryBg()
+                                            .clickable {
+                                                infoMsg = if (loggedIn) {
+                                                    vm.refreshGrants()
+                                                    "同期リクエストを送りました"
+                                                } else "ログインすると同期できます"
+                                            }
+                                            .padding(horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Fa("arrows-rotate", size = 11.sp, color = orb.textOnPrimary)
+                                        Text("今すぐ同期", fontSize = 13.sp, color = orb.textOnPrimary,
+                                            modifier = Modifier.padding(start = 6.dp))
+                                    }
+                                    Text("イベントや設定をサーバと同期します",
+                                        fontSize = 11.sp, color = orb.textLight,
+                                        modifier = Modifier.padding(top = 8.dp))
+                                }
+                                // ---------- データ管理 ----------
+                                12 -> {
+                                    CfgTextRow("trash", "キャッシュを削除", "") {
+                                        infoMsg = "キャッシュを削除しました"
+                                    }
+                                    CfgTextRow("trash", "設定を初期化", "", valueColor = orb.primaryDark) {
+                                        vm.resetPrefs()
+                                        infoMsg = "設定を初期値に戻しました"
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** 外部サービス連携セクション (写真共有/連絡先/Teams) */
+@Composable
+private fun IntegrationSection(
+    auth: MainViewModel.AuthState,
+    type: String,
+    name: String,
+    loggedIn: Boolean,
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+) {
+    val ok = auth.grants[type] == true
+    CfgTextRow("link", name,
+        when {
+            !loggedIn -> "ログインが必要です"
+            ok -> "連携済み"
+            else -> "未連携"
+        },
+        valueColor = if (ok) orb.todayNum else orb.textLight)
+    if (loggedIn && !ok) {
+        CfgTextRow("link", "連携する", "") {
+            uriHandler.openUri(BffClient.additionalAuthUrl(type, auth.sessionId))
         }
     }
 }

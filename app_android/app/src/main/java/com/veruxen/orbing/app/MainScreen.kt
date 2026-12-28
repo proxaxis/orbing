@@ -83,6 +83,7 @@ data class MenuSpec(val items: List<MenuEntry>, val pos: Offset?)
 fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf<MenuSpec?>(null) }
@@ -103,6 +104,10 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
             MenuEntry("pencil", "予定を作成") { onNav(Route.EventForm("create")) },
             MenuEntry("list-check", "タスクを作成") { onNav(Route.EventForm("task")) },
             MenuEntry("note-sticky", "テンプレートで作成") { onNav(Route.Templates) },
+            MenuEntry("calendar-day",
+                if (vm.selIsCustomHoliday()) "カスタム休日を解除" else "カスタム休日に設定") {
+                vm.toggleCustomHoliday()
+            },
         ), pos)
     }
 
@@ -177,17 +182,21 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    MonthView(vm, ui, dockH, events, dayContextMenu)
+                    MonthView(vm, ui, prefs, dockH, events, dayContextMenu)
                 }
 
                 Spacer(Modifier.height(8.dp))
             }
 
-            // FAB (自然言語予定登録)
+            // FAB (自然言語予定登録). 個人設定で左右を切り替えられる
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = (if (dockH > 0) dockH + 12 else 16).dp)
+                    .align(if (prefs.fabLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(
+                        start = if (prefs.fabLeft) 16.dp else 0.dp,
+                        end = if (prefs.fabLeft) 0.dp else 16.dp,
+                        bottom = (if (dockH > 0) dockH + 12 else 16).dp,
+                    )
                     .size(56.dp)
                     .background(orb.primary, CircleShape)
                     .clickable(
@@ -293,20 +302,23 @@ private val BAR_PITCH = 11.5.dp   // バー高 9.5dp + 上下 1dp ずつ
 private fun MonthView(
     vm: MainViewModel,
     ui: MainViewModel.UiState,
+    prefs: UserPrefs,
     dockH: Int,
     events: List<MockData.MockEvent>,
     onContextMenu: (Offset?) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        WeekdayHeader()
+        WeekdayHeader(prefs)
         // セル高は "日付ヘッダー + 最大表示数本分のバー" (バー高は固定).
         // 使える高さ = 領域 - ペイン被り分. 余裕があれば行を均等に引き延ばし,
-        // ない時は最小セル高を保ってスクロール
+        // ない時は最小セル高を保ってスクロール (セル高 FIXED なら常に最小セル高)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val weekCount = remember(ui.year, ui.month) { MockData.weeksOf(ui.year, ui.month).size }
+            val firstDow = prefs.firstDayOfWeek
+            val weekCount = remember(ui.year, ui.month, firstDow) { MockData.weeksOf(ui.year, ui.month, firstDow).size }
             // events の変化でグリッドのバーも再計算させる (remember キーに含める)
             val availH = (maxHeight - dockH.dp).coerceAtLeast(0.dp)
-            val rowH = maxOf(availH / weekCount, DAY_HEADER_H + BAR_PITCH * ui.maxBars)
+            val minRowH = DAY_HEADER_H + BAR_PITCH * ui.maxBars
+            val rowH = if (prefs.cellHeightMode == "FIXED") minRowH else maxOf(availH / weekCount, minRowH)
             // 行が引き延ばされた分だけバーを詰め込む (少なくとも maxBars 本)
             val visibleBars = ((rowH - DAY_HEADER_H) / BAR_PITCH).toInt()
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -325,7 +337,7 @@ private fun MonthView(
                 label = "monthGrid",
                 modifier = Modifier.fillMaxWidth(),
             ) { (y, m) ->
-                val weeks = remember(y, m, events) { MockData.weeksOf(y, m) }
+                val weeks = remember(y, m, events, firstDow) { MockData.weeksOf(y, m, firstDow) }
                 var gridSize by remember { mutableStateOf(IntSize.Zero) }
                 var gridBounds by remember { mutableStateOf(Rect.Zero) }
                 Column(
@@ -354,6 +366,7 @@ private fun MonthView(
                                 DayCell(
                                     day = day,
                                     col = col,
+                                    prefs = prefs,
                                     selected = if (y == ui.year && m == ui.month) {
                                         ui.sel?.contains(idx) == true
                                     } else false,
@@ -381,18 +394,16 @@ private fun cellMonth(year: Int, month: Int, wi: Int, off: Boolean): Pair<Int, I
 }
 
 @Composable
-private fun WeekdayHeader() {
+private fun WeekdayHeader(prefs: UserPrefs) {
     Row(Modifier.fillMaxWidth().height(32.dp)) {
-        "日月火水木金土".forEachIndexed { i, w ->
+        // 週の開始曜日でラベルと曜日を回転させる
+        (0..6).forEach { i ->
+            val dow = (i + prefs.firstDayOfWeek) % 7
             Text(
-                text = w.toString(),
+                text = prefs.weekdayLabels.getOrElse(dow) { "日月火水木金土"[dow].toString() },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = when (i) {
-                    0 -> orb.sunday
-                    6 -> orb.saturday
-                    else -> orb.text
-                },
+                color = if (dow in prefs.weekendDays) Color(prefs.weekendColor) else orb.text,
                 modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
@@ -404,6 +415,7 @@ private fun WeekdayHeader() {
 private fun DayCell(
     day: MockData.Day,
     col: Int,
+    prefs: UserPrefs,
     selected: Boolean,
     weather: String?,
     maxBars: Int,
@@ -423,6 +435,10 @@ private fun DayCell(
         Column(Modifier.padding(top = 1.dp)) {
         Box(Modifier.fillMaxWidth()) {
             val todaySelected = day.today && selected && !day.off
+            // セルの実曜日 (週開始曜日で列がずれるため col から換算する)
+            val dow = (col + prefs.firstDayOfWeek) % 7
+            val (yy, mm, dd) = day.ymd
+            val ymdKey = "%04d-%02d-%02d".format(yy, mm, dd)
             Text(
                 text = day.num.toString(),
                 fontSize = 11.sp,
@@ -430,8 +446,9 @@ private fun DayCell(
                 fontWeight = FontWeight.Bold,
                 color = when {
                     todaySelected -> orb.textOnPrimary
-                    col == 0 -> orb.sunday
-                    col == 6 -> orb.saturday
+                    ymdKey in prefs.customHolidays -> Color(prefs.customHolidayColor)
+                    MockData.isHoliday(yy, mm, dd) -> Color(prefs.holidayColor)
+                    dow in prefs.weekendDays -> Color(prefs.weekendColor)
                     day.today -> orb.todayNum
                     else -> orb.text
                 },
@@ -464,6 +481,27 @@ private fun DayCell(
                     bar.contR -> RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
                     else -> RoundedCornerShape(2.dp)
                 }
+                // バースタイル: 終日/時間指定でそれぞれ FILL(塗り) / DOT(ドット+文字)
+                val dotStyle = if (bar.timed) prefs.timedBarStyle == "DOT" else prefs.allDayBarStyle == "DOT"
+                if (dotStyle) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 1.dp, start = 3.dp, end = 2.dp)
+                            .height(BAR_PITCH - 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(5.dp).background(Color(bar.color), CircleShape))
+                        Text(
+                            text = bar.label,
+                            fontSize = 8.sp,
+                            lineHeight = 9.sp,
+                            color = if (bar.showLabel) orb.text else Color.Transparent,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 2.dp),
+                        )
+                    }
+                } else {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -485,6 +523,7 @@ private fun DayCell(
                         color = if (bar.showLabel) Color.White else Color.Transparent,
                         maxLines = 1,
                     )
+                }
                 }
             }
         }
@@ -788,7 +827,8 @@ private fun EventCard(e: MockData.PaneEvent, onClick: () -> Unit, onMenu: (Offse
         Box(Modifier.colorDot(10.dp, Color(e.color)).padding(end = 0.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.title, fontSize = 14.sp, color = orb.text, maxLines = 1)
+            Text(if (e.icon.isEmpty()) e.title else "${e.icon} ${e.title}",
+                fontSize = 14.sp, color = orb.text, maxLines = 1)
             if (e.sub.isNotEmpty()) {
                 Text(e.sub, fontSize = 10.sp, color = orb.textLight, maxLines = 1)
             }
