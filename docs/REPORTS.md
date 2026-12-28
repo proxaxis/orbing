@@ -211,3 +211,4 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-27 | `b5ac98f` | app_android: 日付数字に lineHeight 明示でヘッダー縮小 (30→19dp), Fa に lineHeight 引数追加し天気アイコンの上下はみ出しを解消
 - 2026-12-27 | `ae7af49` | app_android: ドロワーのカレンダー項目行の左右 padding を除去し 3点ボタンをアコーディオンヘッダーと位置合わせ
 - 2026-12-27 | `64c257d` | app_android: ドロワーのアコーディオンキャレットに lineHeight 指定で垂直位置ずれを解消
+- 2026-12-28 | `c6fd7cb` | app_android/AGENTS.md: adb シリアルを 192.168.137.74:38981 に更新, トンネル常駐を adbtunnel.bat に修正
