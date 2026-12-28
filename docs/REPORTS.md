@@ -216,3 +216,4 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-28 | `1df1e07` | app_android: 予定カードの ⋮ メニューをボタン位置にアンカー表示 (右上固定だったのを修正)
 - 2026-12-28 | `c3a9738` | app_android: Google OAuth via BFF — deeplink com.veruxen.orbing.app://authorized?sid=, session X-Orbit-Session persiste (DataStore), BffClient Ktor (/login, /api/grants, /api/token, /logout, /request+polling), carte compte dans le drawer
 | 2026-12-28 | 0af8e65 | app_android: 個人設定の全セクション実装 (DataStore 永続化, テーマ/週開始曜日/休日色/バースタイル/FAB位置/外部連携リンク) + 絵文字アイコンピッカー (履歴/検索/カテゴリ上書き) + MockEvent.icon でバー/カード/詳細に表示 |
+| 2026-12-28 | 06366e9 | app_android: 戻るキーでのクラッシュ修正 (ルートで moveTaskToBack) + バー内絵文字のはみ出し解消 (絵文字ランを分割して縮小描画) |
