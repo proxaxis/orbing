@@ -213,3 +213,4 @@ YYYY-MM-DD | <commit> | 概要
 - 2026-12-27 | `64c257d` | app_android: ドロワーのアコーディオンキャレットに lineHeight 指定で垂直位置ずれを解消
 - 2026-12-28 | `c6fd7cb` | app_android/AGENTS.md: adb シリアルを 192.168.137.74:38981 に更新, トンネル常駐を adbtunnel.bat に修正
 - 2026-12-28 | `29dd778` | app_android: MockData.events を StateFlow ストア化しカード CRUD (詳細表示/編集/複製/削除) とクイック登録を実装
+- 2026-12-28 | `1df1e07` | app_android: 予定カードの ⋮ メニューをボタン位置にアンカー表示 (右上固定だったのを修正)
