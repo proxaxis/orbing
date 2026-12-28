@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -492,14 +493,7 @@ private fun DayCell(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.size(5.dp).background(Color(bar.color), CircleShape))
-                        Text(
-                            text = bar.label,
-                            fontSize = 8.sp,
-                            lineHeight = 9.sp,
-                            color = if (bar.showLabel) orb.text else Color.Transparent,
-                            maxLines = 1,
-                            modifier = Modifier.padding(start = 2.dp),
-                        )
+                        BarLabel(bar.label, bar.showLabel, orb.text, Modifier.padding(start = 2.dp))
                     }
                 } else {
                 Box(
@@ -515,14 +509,8 @@ private fun DayCell(
                         .padding(horizontal = 3.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text(
-                        text = bar.label,
-                        fontSize = 8.sp,
-                        lineHeight = 9.sp,
-                        // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
-                        color = if (bar.showLabel) Color.White else Color.Transparent,
-                        maxLines = 1,
-                    )
+                    // 帯の途中セグメントはラベルを描かない (高さを揃えるため透明文字で残す)
+                    BarLabel(bar.label, bar.showLabel, Color.White)
                 }
                 }
             }
@@ -554,6 +542,66 @@ private fun DayCell(
                 )
             }
         }
+    }
+}
+
+/** ラベルを「絵文字グラフェム」と「それ以外」のランに分割する.
+ *  絵文字はバー高に合わせて別描画するため, タイトル内に直接絵文字が入っていても同じく縮小される */
+private fun barSegments(s: String): List<Pair<String, Boolean>> {
+    val segs = mutableListOf<Pair<StringBuilder, Boolean>>()
+    var i = 0
+    while (i < s.length) {
+        val cp = s.codePointAt(i)
+        if (cp >= 0x1F000) {
+            segs += StringBuilder().appendCodePoint(cp) to true
+        } else if ((cp == 0xFE0F || cp == 0x200D) && segs.isNotEmpty() && segs.last().second) {
+            // 異体字セレクタや ZWJ は直前の絵文字に連結する
+            segs.last().first.appendCodePoint(cp)
+        } else {
+            if (segs.isEmpty() || segs.last().second) segs += StringBuilder() to false
+            segs.last().first.appendCodePoint(cp)
+        }
+        i += Character.charCount(cp)
+    }
+    return segs.map { it.first.toString() to it.second }
+}
+
+/** バー内ラベル. 絵文字はバー高のボックスに縮小描画し, テキストは通常サイズで描く */
+@Composable
+private fun BarLabel(label: String, showLabel: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        barSegments(label).forEach { (seg, isEmoji) ->
+            if (isEmoji) {
+                BarEmoji(seg, showLabel)
+            } else {
+                Text(
+                    text = seg,
+                    fontSize = 8.sp,
+                    lineHeight = 9.sp,
+                    color = if (showLabel) color else Color.Transparent,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** バー内の絵文字アイコン. 絵文字グリフはフォントの lineHeight を超えて描かれるため,
+ *  バー高 (BAR_PITCH - 2dp) のボックスに収めて scale で縮小する */
+@Composable
+private fun BarEmoji(icon: String, showLabel: Boolean) {
+    Box(
+        Modifier.size(BAR_PITCH - 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = icon,
+            fontSize = 9.sp,
+            lineHeight = 9.sp,
+            color = if (showLabel) Color.Unspecified else Color.Transparent,
+            maxLines = 1,
+            modifier = Modifier.scale(0.6f),
+        )
     }
 }
 

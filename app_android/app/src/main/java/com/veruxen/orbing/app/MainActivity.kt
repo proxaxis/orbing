@@ -29,7 +29,12 @@ class MainActivity : ComponentActivity() {
                 val backStack = rememberNavBackStack(Route.Main)
                 NavDisplay(
                     backStack = backStack,
-                    onBack = { backStack.removeLastOrNull() },
+                    // ルート (Main) は pop できない (空になると NavDisplay がクラッシュする) ので
+                    // 通常の戻る動作どおりタスクをバックグラウンドへ送る
+                    onBack = {
+                        if (backStack.size > 1) backStack.removeLastOrNull()
+                        else moveTaskToBack(true)
+                    },
                     entryProvider = entryProvider {
                         entry<Route.Main> {
                             MainScreen(vm, onNav = { backStack.add(it) })
