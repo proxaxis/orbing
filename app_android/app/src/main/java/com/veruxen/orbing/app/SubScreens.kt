@@ -1526,15 +1526,16 @@ fun ConfigScreen(vm: MainViewModel, onBack: () -> Unit, onNav: (Route) -> Unit) 
                             when (i) {
                                 // ---------- アカウント ----------
                                 0 -> {
+                                    val onGoogleLogin = rememberGoogleLogin(vm)
                                     if (!loggedIn) {
                                         Text("ログインしていません", fontSize = 12.sp, color = orb.textLight)
                                         CfgTextRow("google", "Googleでログイン", "") {
-                                            uriHandler.openUri(BffClient.loginUrl())
+                                            onGoogleLogin()
                                         }
                                     } else {
                                         CfgTextRow("circle-check", "状態", "ログイン中", valueColor = orb.todayNum)
                                         CfgTextRow("user", "アカウントを変更", "") {
-                                            uriHandler.openUri(BffClient.loginUrl(auth.sessionId))
+                                            onGoogleLogin()
                                         }
                                         CfgTextRow("door-open", "ログアウト", "") { vm.logout() }
                                     }

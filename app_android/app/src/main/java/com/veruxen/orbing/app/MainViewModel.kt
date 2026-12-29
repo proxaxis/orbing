@@ -1,8 +1,15 @@
 package com.veruxen.orbing.app
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -110,6 +117,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val res = runCatching { BffClient.grants(sid) }.getOrNull()
             _auth.update {
                 it.copy(grants = res?.grants?.mapValues { g -> g.value.authorized } ?: emptyMap())
+            }
+        }
+    }
+
+    /**
+     * ネイティブ Google Sign-In を開始する.
+     * 認可 UI が必要なら launchResolution で IntentSender を起動し,
+     * 不要ならそのまま serverAuthCode を交換する
+     */
+    fun startGoogleAuth(context: Context, launchResolution: (IntentSender) -> Unit) {
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(BffClient.LOGIN_SCOPES.map(::Scope))
+            .requestOfflineAccess(BffClient.WEB_CLIENT_ID, true)
+            .build()
+        Identity.getAuthorizationClient(context)
+            .authorize(request)
+            .addOnSuccessListener { result ->
+                Log.d("OrbingAuth", "authorize hasResolution=${result.hasResolution()} code=${!result.serverAuthCode.isNullOrEmpty()} scopes=${result.grantedScopes}")
+                if (result.hasResolution()) {
+                    result.pendingIntent?.intentSender?.let(launchResolution)
+                } else {
+                    onServerAuthCode(result.serverAuthCode)
+                }
+            }
+            .addOnFailureListener {
+                Log.d("OrbingAuth", "authorize failed", it)
+                _auth.update { it.copy(loginFailed = true) }
+            }
+    }
+
+    /** 認可 UI から戻った Intent を処理する (キャンセル時は何もしない). 多段階 UI なので更に resolution があれば継続する */
+    fun handleAuthIntent(data: Intent?, launchResolution: (IntentSender) -> Unit) {
+        if (data == null) return
+        val parsed = runCatching {
+            Identity.getAuthorizationClient(getApplication()).getAuthorizationResultFromIntent(data)
+        }
+        parsed.exceptionOrNull()?.let { Log.d("OrbingAuth", "resultFromIntent failed", it) }
+        val result = parsed.getOrNull() ?: run {
+            _auth.update { it.copy(loginFailed = true) }
+            return
+        }
+        Log.d("OrbingAuth", "authResult hasResolution=${result.hasResolution()} code=${!result.serverAuthCode.isNullOrEmpty()} scopes=${result.grantedScopes}")
+        if (result.hasResolution()) {
+            result.pendingIntent?.intentSender?.let(launchResolution)
+        } else {
+            onServerAuthCode(result.serverAuthCode)
+        }
+    }
+
+    /** serverAuthCode を BFF /login/android でセッション ID に交換する */
+    private fun onServerAuthCode(code: String?) {
+        if (code.isNullOrEmpty()) {
+            _auth.update { it.copy(loginFailed = true) }
+            return
+        }
+        viewModelScope.launch {
+            val sid = runCatching { BffClient.loginAndroid(code) }.getOrNull()
+            if (sid != null) {
+                SessionStore.save(getApplication(), sid)
+                _auth.update { it.copy(loginFailed = false) }
+                refreshGrants()
+            } else {
+                _auth.update { it.copy(loginFailed = true) }
             }
         }
     }

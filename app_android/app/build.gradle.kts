@@ -23,24 +23,36 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            // 既存のアップロード鍵を共有する. このディレクトリの keystore.properties を優先し,
-            // なければ Capacitor 版のものを参照する
-            val propsFile = sequenceOf(
-                rootProject.file("app/keystore.properties"),
-                rootProject.file("../client/app/src-capacitor/android/keystore.properties"),
-            ).firstOrNull { it.exists() }
-            if (propsFile != null) {
-                val props = Properties().apply { propsFile.inputStream().use { load(it) } }
-                storeFile = file(props["storeFile"] as String)
-                storePassword = props["storePassword"] as String
-                keyAlias = props["keyAlias"] as String
-                keyPassword = props["keyPassword"] as String
+        // 既存のアップロード鍵を共有する. このディレクトリの keystore.properties を優先し,
+        // なければ Capacitor 版のものを参照する
+        val uploadProps = sequenceOf(
+            rootProject.file("app/keystore.properties"),
+            rootProject.file("../client/app/src-capacitor/android/keystore.properties"),
+        ).firstOrNull { it.exists() }?.let { propsFile ->
+            Properties().apply { propsFile.inputStream().use { load(it) } }
+        }
+        if (uploadProps != null) {
+            create("release") {
+                storeFile = file(uploadProps["storeFile"] as String)
+                storePassword = uploadProps["storePassword"] as String
+                keyAlias = uploadProps["keyAlias"] as String
+                keyPassword = uploadProps["keyPassword"] as String
+            }
+            // OAuth クライアント登録の SHA-1 (アップロード鍵) に合わせるため debug も同じ鍵で署名する
+            create("uploadDebug") {
+                storeFile = file(uploadProps["storeFile"] as String)
+                storePassword = uploadProps["storePassword"] as String
+                keyAlias = uploadProps["keyAlias"] as String
+                keyPassword = uploadProps["keyPassword"] as String
             }
         }
     }
 
     buildTypes {
+        debug {
+            // Google API Console 登録済みの指紋に合わせるため, 鍵があればアップロード鍵で署名する
+            signingConfigs.findByName("uploadDebug")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -93,6 +105,9 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+
+    // Google Sign-In (ネイティブ認可 → serverAuthCode を BFF でセッションに交換)
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 
     // 通信 (BFF 接続フェーズ用) + シリアライズ
     implementation("io.ktor:ktor-client-core:3.0.3")

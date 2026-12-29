@@ -1042,9 +1042,10 @@ private fun DrawerContent(
             modifier = Modifier.padding(top = 16.dp),
         )
 
-        // アカウント: Google OAuth は外部ブラウザで行い, コールバックは
-        // com.veruxen.orbing.app://authorized?sid=... のディープリンクで戻る
+        // アカウント: ネイティブ Google Sign-In で serverAuthCode を取得し,
+        // BFF /login/android でセッションに交換する (ブラウザは開かない)
         val auth by vm.auth.collectAsStateWithLifecycle()
+        val onGoogleLogin = rememberGoogleLogin(vm)
         val uriHandler = LocalUriHandler.current
         Column(Modifier.padding(top = 12.dp).cardBg().padding(12.dp)) {
             if (auth.loggedIn) {
@@ -1061,7 +1062,7 @@ private fun DrawerContent(
                         .fillMaxWidth()
                         .height(44.dp)
                         .background(orb.panel, RoundedCornerShape(8.dp))
-                        .clickable { uriHandler.openUri(BffClient.loginUrl()) }
+                        .clickable { onGoogleLogin() }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

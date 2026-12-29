@@ -33,6 +33,18 @@ object BffClient {
     /** ネイティブセッションヘッダ名 (server NATIVE_SESSION_HEADER) */
     const val SESSION_HEADER = "X-Orbit-Session"
 
+    /**
+     * Google Sign-In の requestOfflineAccess に渡す Web クライアント ID.
+     * BFF の GOOGLE_CLIENT_ID と同じもの (serverAuthCode はこのクライアント宛に発行される)
+     */
+    const val WEB_CLIENT_ID = "932040050053-6uc6e1ojti34cl468k4mgro7odc1c60q.apps.googleusercontent.com"
+
+    /** ログイン時に要求するスコープ (server/app の MAIN_SCOPES と一致させる) */
+    val LOGIN_SCOPES = listOf(
+        "https://www.googleapis.com/auth/calendar",
+        "https://www.googleapis.com/auth/userinfo.profile",
+    )
+
     private const val POLL_INTERVAL_MS = 250L
     private const val POLL_TIMEOUT_MS = 60_000L
 
@@ -117,6 +129,21 @@ object BffClient {
     )
 
     // ---------- 認証系 ----------
+
+    @Serializable
+    data class LoginAndroidRequest(val code: String)
+
+    @Serializable
+    data class LoginAndroidResponse(val sessionId: String? = null, val error: String? = null)
+
+    /** POST /login/android — Google Sign-In の serverAuthCode をセッション ID に交換する. 失敗時 null */
+    suspend fun loginAndroid(code: String): String? {
+        val res = client.post("$BASE_URL/login/android") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginAndroidRequest(code))
+        }
+        return if (res.status.isSuccess()) res.body<LoginAndroidResponse>().sessionId else null
+    }
 
     /** GET /api/grants — 認可状況. セッション無効なら null */
     suspend fun grants(sessionId: String): GrantsResponse? {
