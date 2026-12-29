@@ -16,6 +16,7 @@ import { drainApiRequests, scheduleApiRequestDrain } from '@/services/api-reques
 
 import { registerLoginRoutes } from '@/routes/login.js';
 import { registerLoginResultRoutes } from '@/routes/login-result.js';
+import { registerLoginAndroidRoutes } from '@/routes/login-android.js';
 import { registerAuthRoutes } from '@/routes/auth.js';
 import { registerEnableRoutes } from '@/routes/enable.js';
 import { registerApiTokenRoutes } from '@/routes/api-token.js';
@@ -40,6 +41,7 @@ app.use(
 
 registerLoginRoutes(app);
 registerLoginResultRoutes(app);
+registerLoginAndroidRoutes(app);
 registerAuthRoutes(app);
 registerEnableRoutes(app);
 registerApiTokenRoutes(app);
