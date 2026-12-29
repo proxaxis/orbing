@@ -15,12 +15,19 @@ export const NOTIFICATION_CHANNEL_ANNOUNCE = 'announce';
 export const NOTIFICATION_CHANNEL_EVENTS = 'events';
 /** @type {string} タスク通知の通知チャンネル ID */
 export const NOTIFICATION_CHANNEL_TASKS = 'tasks';
+/** @type {string} アラーム (音と振動) の通知チャンネル ID */
+export const NOTIFICATION_CHANNEL_ALARM_SOUND_VIBRATE = 'alarm-v2-sound-vibrate';
+/** @type {string} アラーム (音のみ) の通知チャンネル ID */
+export const NOTIFICATION_CHANNEL_ALARM_SOUND = 'alarm-v2-sound';
+/** @type {string} アラーム (振動のみ) の通知チャンネル ID */
+export const NOTIFICATION_CHANNEL_ALARM_VIBRATE = 'alarm-v2-vibrate';
 
 /** @type {boolean} チャンネル作成済みかどうか */
 let channelsCreated = false;
 
 /**
  * 通知キーから使用するチャンネル ID を判定する。
+ * アラームは key が 'alarm|<モード>|' で始まりモードごとのチャンネルへ割り当てる。
  * 時間指定タスクは key が '|task' で終わり、終日タスクのダイジェストは
  * 'task-digest|' で始まる。それ以外のイベントは予定、タグの無い通知はお知らせ。
  * @param {string} key 通知キー
@@ -28,6 +35,9 @@ let channelsCreated = false;
  */
 export function notificationChannelForKey(key) {
   if (typeof key !== 'string') return NOTIFICATION_CHANNEL_ANNOUNCE;
+  if (key.startsWith('alarm|sound-vibrate|')) return NOTIFICATION_CHANNEL_ALARM_SOUND_VIBRATE;
+  if (key.startsWith('alarm|sound|')) return NOTIFICATION_CHANNEL_ALARM_SOUND;
+  if (key.startsWith('alarm|vibrate|')) return NOTIFICATION_CHANNEL_ALARM_VIBRATE;
   if (key.startsWith('task-digest|') || key.endsWith('|task')) return NOTIFICATION_CHANNEL_TASKS;
   if (key.includes('|')) return NOTIFICATION_CHANNEL_EVENTS;
   return NOTIFICATION_CHANNEL_ANNOUNCE;
@@ -46,6 +56,9 @@ async function ensureNotificationChannels() {
     await local.createChannel({ id: NOTIFICATION_CHANNEL_EVENTS, name: '予定', description: '予定開始前のリマインダー通知', importance: 4 });
     await local.createChannel({ id: NOTIFICATION_CHANNEL_TASKS, name: 'タスク', description: 'タスクの開始時刻通知と日次ダイジェスト', importance: 4 });
     await local.createChannel({ id: NOTIFICATION_CHANNEL_ANNOUNCE, name: 'お知らせ', description: 'アプリからの一般的なお知らせ', importance: 3 });
+    // アラームのチャンネルは端末標準のアラーム音 (RingtoneManager.TYPE_ALARM) を
+    // 使うためネイティブ側 (AlarmChannels.java) が作成する。プラグインは raw
+    // リソースの音しか扱えないためここでは作成しない
     // プラグインが起動時に作る未使用の Default チャンネルは設定画面に出ないよう削除する
     await local.deleteChannel({ id: 'default' });
     channelsCreated = true;

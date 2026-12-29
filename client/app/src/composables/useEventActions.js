@@ -5,6 +5,7 @@
 import dayjs from '@/services/dayjs.js';
 import { useEvents } from '@/composables/useEvents.js';
 import { useUserStore } from '@/stores/user.js';
+import { confirmTentativeDateBody, tentativeDateFromEvent, tentativeGroupOf } from '@/services/event-tentative-dates.js';
 
 /**
  * イベント操作ワークフローを提供するコンポーザブル
@@ -134,11 +135,38 @@ export function useEventActions() {
     return evt.raw?.attendees?.some((/** @type {any} */ attendee) => !attendee.self) ?? false;
   }
 
+  /**
+   * 候補日程のいずれかでイベントの日時を確定する。確定すると残りの候補イベントは全て削除する
+   * @param {HandyCalendarEvent} event 対象イベント
+   * @param {HandyCalendarEvent} candidateEvent 確定する候補日程 (tentative イベント)
+   * @returns {Promise<boolean>} 更新に成功したかどうか
+   */
+  async function confirmTentativeDate(event, candidateEvent) {
+    userStore.setLoading(true, '日程を確定しています...');
+    try {
+      const candidate = tentativeDateFromEvent(candidateEvent);
+      if (!candidate) throw new Error('候補日程の日時を読み取れませんでした');
+      const group = tentativeGroupOf(event);
+      const timeZone = event.raw?.start?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const isOrganizer = event.raw?.organizer?.self ?? true;
+      await events.updateEvent(event.id, event.calendarId, confirmTentativeDateBody(candidate, { isAllDay: event.isAllDay, timeZone, isOrganizer, hasGroup: Boolean(group) }));
+      for (const tentative of await events.listTentativeCandidates(event.calendarId, group)) await events.removeEvent(tentative.id, tentative.calendarId);
+      return true;
+    } catch (err) {
+      userStore.setError(true, err);
+      return false;
+    } finally {
+      userStore.setLoading(false);
+    }
+  }
+
   return {
     confirmAndRemoveEvent,
     respondToEvent,
     loadSelectedEvent,
     eventDateText,
     hasOtherAttendees,
+    confirmTentativeDate,
+    listTentativeCandidates: events.listTentativeCandidates,
   };
 }

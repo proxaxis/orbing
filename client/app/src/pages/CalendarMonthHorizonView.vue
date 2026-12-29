@@ -720,6 +720,7 @@ const getDayNumberColor = (day) => {
                     'is-label-start': slot.isLabelStart,
                     'is-touch-background': userStore.isMobile || userStore.isTablet,
                     'is-dot': isDotEventBar(slot.event),
+                    'is-tentative': slot.event.isTentative,
                   }"
                   :style="{
                     ...getEventBarStyle(slot.event),
@@ -1081,6 +1082,10 @@ $event-bar-radius: 4px;
           border-top-right-radius: 0;
           border-bottom-right-radius: 0;
           margin-right: -4px;
+        }
+
+        &.is-tentative {
+          opacity: 0.55;
         }
 
         &.is-dot {

@@ -1,8 +1,10 @@
 <script setup>
+import { useRoute } from 'vue-router';
 import QuickAddFab from '@/components/QuickAddFab.vue';
 import IconEllipsis from '@/components/icons/IconEllipsis.vue';
 import { useUserStore } from '@/stores/user.js';
 
+const route = useRoute();
 const userStore = useUserStore();
 
 const props = defineProps({
@@ -90,7 +92,7 @@ function onSubContentRef(element) {
       @touchend="onSubTouchEnd"
       @touchcancel="onSubTouchEnd">
       <div :ref="onSubContentRef" class="aside-content sub-pane-content" @touchstart="onContentTouchStart">
-        <div class="sub-pane-handle" @touchstart.stop="onSubTouchStart" @touchmove.stop="onSubTouchMove" @touchend.stop="onSubTouchEnd" @touchcancel.stop="onSubTouchEnd"><IconEllipsis /></div>
+        <div class="sub-pane-handle" @touchstart.stop="onSubTouchStart" @touchmove.stop="onSubTouchMove" @touchend.stop="onSubTouchEnd" @touchcancel.stop="onSubTouchEnd"><IconEllipsis v-if="route.name === 'Home'" /></div>
         <router-view name="sub" v-slot="{ Component }">
           <component :is="Component" :select-pane="props.selectPane" :collapse-mobile-sub-pane="props.collapseMobileSubPane" />
         </router-view>

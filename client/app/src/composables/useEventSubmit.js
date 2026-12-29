@@ -4,10 +4,12 @@
  */
 import { useRoute, useRouter } from 'vue-router';
 import { useEvents, notifyEventDataChanged } from '@/composables/useEvents.js';
+import { useAlarms } from '@/composables/useAlarms.js';
 import { usePhotos } from '@/composables/usePhotos.js';
 import { useUserStore } from '@/stores/user.js';
 import { useEventStore } from '@/stores/event.js';
 import { upsertStoredEvent } from '@/services/event-offline.js';
+import { remapStoredAlarmsEventId } from '@/services/event-alarms.js';
 import { TAGS_SHARED_PROPERTY } from '@/services/event-tags.js';
 
 /**
@@ -16,6 +18,8 @@ import { TAGS_SHARED_PROPERTY } from '@/services/event-tags.js';
  * @property {string} [calendarId] イベントを作成するカレンダー（作成時）
  * @property {GoogleCalendarAttendee[]} [attendees] フォームで指定された参加者
  * @property {boolean} [createPhotoAlbum] 写真共有アルバムを作成するか
+ * @property {Array<{id: string, minutes: number, mode: string, enabled: boolean}>} [alarms] イベントに紐づくアラームの入力行（編集時）
+ * @property {{group: string|null, prevGroup: string|null, rows: Array<import('@/services/event-tentative-dates.js').TentativeDateFormRow>}|null} [tentatives] 候補日程の入力行と紐づけグループ ID
  */
 
 /**
@@ -88,6 +92,17 @@ export function useEventSubmit() {
     try {
       const { event, synced } = await events.createEvent(body, calendarId ?? '');
       if (!event) throw new Error('Failed to create event. No event returned.');
+      // アラーム行があれば作成したイベントへ紐づける。仮 ID→サーバ ID の付け替えは
+      // 同期処理 (syncCreatedEvent / キュー再送) が追従し、同期完了が先に来た
+      // 場合はこちらの remap で追従する
+      if (Array.isArray(payload.alarms) && payload.alarms.length) {
+        await useAlarms().saveEventAlarms(event.calendarId, event.id, payload.alarms);
+        void synced.then((saved) => {
+          if (saved?.id && saved.id !== event.id) void remapStoredAlarmsEventId(event.calendarId, event.id, saved.id);
+        });
+      }
+      // 候補日程は本体とは別の tentative イベントとして保存する
+      if (payload.tentatives?.rows?.length) await events.syncTentativeCandidates({ calendarId: event.calendarId, summary: body.summary, isAllDay: !!body.start?.date, timeZone: body.start?.timeZone }, payload.tentatives.group, payload.tentatives.rows);
       await afterSubmit(event, payload, synced);
     } catch (err) {
       userStore.setError(true, err);
@@ -108,6 +123,10 @@ export function useEventSubmit() {
       if (typeof eid !== 'string' || typeof cid !== 'string') throw new Error('You do not have an event selected. You must select an event to update it.');
       userStore.setLoading(true, 'Updating the event...');
       await events.updateEvent(eid, cid, payload.body);
+      // アラーム行がフォームから送られていればイベントの保存と同じタイミングで反映する
+      if (Array.isArray(payload.alarms)) await useAlarms().saveEventAlarms(cid, eid, payload.alarms);
+      // 候補日程も同様に同期する（行にない既存候補は削除される）
+      if (payload.tentatives) await events.syncTentativeCandidates({ calendarId: cid, summary: payload.body.summary, isAllDay: !!payload.body.start?.date, timeZone: payload.body.start?.timeZone }, payload.tentatives.group, payload.tentatives.rows, payload.tentatives.prevGroup);
       await afterSubmit(originalEvent, payload);
     } catch (err) {
       userStore.setError(true, err);

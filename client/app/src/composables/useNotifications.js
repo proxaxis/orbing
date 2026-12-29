@@ -10,6 +10,7 @@ import { CACHE_KEYS, SYNC_TAGS, readCache, registerBackgroundSync, registerPerio
 import { ensurePushSubscription, syncPushSchedule } from '@/composables/usePushNotifications.js';
 import { buildAllDayTaskDigestEntries, DEFAULT_TASK_NOTIFICATION_TIMES, isTaskCompleted, isTaskEvent, normalizeTaskNotificationTimes } from '@/services/task-events.js';
 import { invitationKey, pendingInvitations } from '@/services/event-invites.js';
+import { collectAlarmEntries, dispatchAlarmRing } from '@/services/event-alarms.js';
 import { cancelAllNativeNotifications, initNativeNotificationActions, nativeNotificationPermission, nativeNotificationsSupported, requestNativeNotificationPermission, showNativeNotification, syncNativeNotifications } from '@/services/native-notifications.js';
 
 /** スケジュールに保存する通知エントリの上限 */
@@ -287,6 +288,35 @@ async function deliverInvitationNotification(evt) {
 }
 
 /**
+ * アラーム通知を送信し、アプリが開いていればモードに応じた音・振動の鳴動も開始する
+ * @param {any} entry アラームエントリ（collectAlarmEntries の戻り値）
+ * @returns {Promise<void>}
+ */
+async function deliverAlarmNotification(entry) {
+  notifiedKeys.add(entry.key);
+  await writeCache(CACHE_KEYS.NOTIFIED_EVENTS, [...notifiedKeys]);
+  const start = dayjs(entry.start);
+  const minutesLeft = Math.max(0, start.diff(dayjs(), 'minute'));
+  const timingText = entry.minutes > 0 ? `${entry.minutes}分前` : '開始時刻';
+  const options = {
+    body: `${start.format('M月D日 (ddd) HH:mm')} 開始（${timingText} / あと${minutesLeft}分）`,
+    tag: `orbit-event-${entry.key}`,
+    icon: '/android-chrome-192x192.png',
+    badge: '/android-chrome-192x192.png',
+    // 振動を含むモードのみ通知の振動パターンを付ける
+    vibrate: entry.mode === 'sound-vibrate' || entry.mode === 'vibrate' ? [900, 300, 900, 300] : undefined,
+    data: {
+      eid: entry.eid ?? null,
+      cid: entry.cid ?? null,
+      url: `${import.meta.env.BASE_URL}evt/detail?eid=${encodeURIComponent(entry.eid ?? '')}&cid=${encodeURIComponent(entry.cid ?? '')}`,
+    },
+  };
+  await showSystemNotification(entry.title ?? 'アラーム', options);
+  // アプリ表示中はモードに応じた音・振動を鳴らす。ネイティブは OS 通知チャンネルが鳴動を担うため鳴らさない
+  if (!nativeNotificationsSupported()) dispatchAlarmRing(entry);
+}
+
+/**
  * スケジュールエントリから通知文言を生成する（ネイティブ同期用。文言は Web Push と揃える）
  * @param {any} entry 通知スケジュールエントリ
  * @param {string} url 通知タップ時の遷移先 URL
@@ -321,7 +351,7 @@ export async function rescheduleNotifications() {
   /** @type {Array<{key: string, fireAt: number, start: number, eid: string, cid: string, summary: string, icon: string|null, minutes: number}>} Service Worker のバックグラウンド配信が参照するスケジュール */
   const scheduleEntries = [];
 
-  const [storedEvents, storedCalendars, storedNotified, storedSettings] = await Promise.all([readCache(CACHE_KEYS.EVENTS, []), readCache(CACHE_KEYS.CALENDARS, []), readCache(CACHE_KEYS.NOTIFIED_EVENTS, []), readCache(CACHE_KEYS.USER_SETTINGS, {})]);
+  const [storedEvents, storedCalendars, storedNotified, storedSettings, storedAlarms] = await Promise.all([readCache(CACHE_KEYS.EVENTS, []), readCache(CACHE_KEYS.CALENDARS, []), readCache(CACHE_KEYS.NOTIFIED_EVENTS, []), readCache(CACHE_KEYS.USER_SETTINGS, {}), readCache(CACHE_KEYS.ALARMS, [])]);
   // Service Worker 側で配信済みの通知を取り込んで二重通知を防ぐ
   notifiedKeys = new Set([...notifiedKeys, ...(Array.isArray(storedNotified) ? storedNotified : [])]);
   const calendarMap = new Map((Array.isArray(storedCalendars) ? storedCalendars : []).map((/** @type {any} */ cal) => [cal.id, cal]));
@@ -386,6 +416,20 @@ export async function rescheduleNotifications() {
     if (invitesPrimed) await deliverInvitationNotification(evt);
   }
   await writeCache(CACHE_KEYS.INVITATIONS, [...seenInvites].slice(-500));
+
+  // 予定に紐づくアラームの発火エントリを通知スケジュールへ載せる
+  for (const entry of collectAlarmEntries(storedAlarms, storedEvents, windowStart, windowEnd, occurrenceStarts)) {
+    if (notifiedKeys.has(entry.key)) continue;
+    const fireAt = dayjs(entry.fireAt);
+    if (fireAt.isAfter(now)) {
+      const delay = fireAt.diff(now);
+      if (nextDelay === null || delay < nextDelay) nextDelay = delay;
+      scheduleEntries.push(entry);
+    } else if (dayjs(entry.start).isAfter(now)) {
+      // アプリを閉じている間に発火時刻を過ぎたが、予定はまだ始まっていない
+      await deliverAlarmNotification(entry);
+    }
+  }
 
   // 終日タスクは設定時刻に日次ダイジェストとしてまとめて通知する
   for (const entry of buildAllDayTaskDigestEntries(storedEvents, windowStart, windowEnd, taskNotifyTimes, occurrenceStarts)) {

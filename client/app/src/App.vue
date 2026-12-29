@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth.js';
 import { useUserStore } from '@/stores/user.js';
 import UserDialog from '@/components/UserDialog.vue';
 import ToastMessage from '@/components/ToastMessage.vue';
+import AlarmRingOverlay from '@/components/AlarmRingOverlay.vue';
 import { useAppBootstrap } from '@/composables/useAppBootstrap.js';
 
 const authStore = useAuthStore();
@@ -39,6 +40,7 @@ onUnmounted(bootstrap.stop);
   <router-view />
   <UserDialog />
   <ToastMessage />
+  <AlarmRingOverlay />
 </template>
 
 <style lang="scss">

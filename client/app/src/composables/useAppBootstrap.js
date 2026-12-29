@@ -10,6 +10,7 @@ import { useCalendars } from '@/composables/useCalendars.js';
 import { initEventSync, notifyEventDataChanged } from '@/composables/useEvents.js';
 import { initTasks } from '@/composables/useTasks.js';
 import { initEventNotifications, rescheduleNotifications } from '@/composables/useNotifications.js';
+import { initAlarms } from '@/composables/useAlarms.js';
 import { initRemoteChangeSync, checkRemoteChanges } from '@/composables/useRemoteSync.js';
 import { initShareSync } from '@/composables/useShare.js';
 import { useWeather } from '@/composables/useWeather.js';
@@ -129,6 +130,7 @@ export function useAppBootstrap() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
     initApiClients();
     initEventNotifications();
+    void initAlarms();
     initShareSync();
     initEventSync();
     initTasks();

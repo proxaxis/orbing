@@ -201,6 +201,7 @@ function onSelectContextMenu(action) {
       <div class="title" :class="{ 'is-completed': isCompleted }">
         <InlineEmoji :emoji="event.icon" />
         <span class="text">{{ event.summary }}</span>
+        <span v-if="event.isTentative" class="tentative-chip">仮</span>
         <span v-if="taskStatusText" class="task-status-chip">{{ taskStatusText }}</span>
       </div>
       <div v-if="event.description" class="meta">
@@ -261,6 +262,15 @@ li {
   padding: 0 var(--space-xs);
   border-radius: var(--border-radius);
   background: var(--bg-3);
+  color: var(--text-light);
+}
+
+.tentative-chip {
+  flex: 0 0 auto;
+  font-size: var(--text-size-xs);
+  padding: 0 var(--space-xs);
+  border-radius: var(--border-radius);
+  border: 1px dashed var(--text-light);
   color: var(--text-light);
 }
 

@@ -23,6 +23,8 @@ import { eventsFetchCalendarId, eventsQueryForCalendar, isBirthdayCalendarId } f
 import { isTeamsCalendarId, toTeamsEvent } from '@/services/teams-calendar.js';
 import * as graphAPI from '@/services/microsoft-graph-api.js';
 import { needsTaskPrivacyFix } from '@/services/task-events.js';
+import { remapStoredAlarmsEventId } from '@/services/event-alarms.js';
+import { tentativeGroupOf, isTentativeCandidate, buildTentativeEventBody, formRowToTentativeDate } from '@/services/event-tentative-dates.js';
 
 /** @type {boolean} オフライン同期の初期化済みフラグ */
 let syncInitialized = false;
@@ -143,7 +145,9 @@ function toHandyEvent(evt, calendarId, calendarColor) {
     startDateTime: dayjs(evt.start?.dateTime ?? evt.start?.date),
     endDateTime: dayjs(evt.end?.dateTime ?? evt.end?.date),
     isAllDay: !!evt.start?.date,
-    icon: evt.extendedProperties?.shared?.icon ?? (evt.eventType === 'birthday' ? '🎂' : undefined),
+    // 候補日程などの仮押さえイベント (Google の status: tentative) はカレンダー上で区別して表示する
+    isTentative: evt.status === 'tentative',
+    icon: evt.extendedProperties?.shared?.icon ?? (evt.eventType === 'birthday' ? '📌' : undefined),
     eventColorId: evt.colorId,
     calendarColorId: calendarColor.colorId,
     calendarBackgroundColor: calendarColor.backgroundColor,
@@ -527,6 +531,8 @@ export function useEvents() {
       if (!event) return null;
       const created = { ...toHandyEvent(event, gCalendarId, calendarColor), timeZone: event.start?.timeZone ?? undefined };
       await upsertStoredEvent(created);
+      // ローカル ID に紐づけられたアラームの対象をサーバ ID へ追従させる
+      await remapStoredAlarmsEventId(gCalendarId, localId, created.id);
       // 詳細・編集画面がローカル ID の URL を表示中ならサーバ ID へ差し替える
       const { eid, cid } = router.currentRoute.value.query;
       if (eid === localId && cid === gCalendarId) {
@@ -613,6 +619,7 @@ export function useEvents() {
       tags: parseEventTags(body),
       location: body.location,
       isAllDay: !!body.start?.date,
+      isTentative: body.status === 'tentative',
       icon: body.extendedProperties?.shared?.icon ?? undefined,
       eventColorId: body.colorId ?? undefined,
       calendarColorId: calendarColor.colorId,
@@ -672,6 +679,7 @@ export function useEvents() {
       startDateTime: body.start ? toDayjs(body.start.dateTime ?? body.start.date) : existing.startDateTime,
       endDateTime: body.end ? toDayjs(body.end.dateTime ?? body.end.date) : existing.endDateTime,
       isAllDay: body.start ? !!body.start.date : existing.isAllDay,
+      isTentative: body.status === undefined ? existing.isTentative : body.status === 'tentative',
       eventColorId: body.colorId === undefined ? existing.eventColorId : (body.colorId ?? undefined),
       // raw も更新内容で上書きする。古い raw.updated のままだと鮮度比較で API 版に負けて変更が巻き戻る
       raw: { ...existing.raw, ...body, extendedProperties: mergedExtendedProperties, id: gEventId, updated: now },
@@ -771,21 +779,60 @@ export function useEvents() {
   }
 
   /**
-   * イベントを削除する
+   * グループ ID に紐づく候補日程 (tentative イベント) を保存済みイベントから一覧する
+   * @param {string} calendarId カレンダー ID
+   * @param {string} group 候補日程グループ ID
+   * @returns {Promise<HandyCalendarEvent[]>} 開始日時昇順の候補一覧
+   */
+  async function listTentativeCandidates(gCalendarId, group) {
+    if (!group) return [];
+    return (await getStoredEvents()).filter((/** @type {HandyCalendarEvent} */ event) => event.calendarId === gCalendarId && isTentativeCandidate(event) && tentativeGroupOf(event) === group).sort((a, b) => a.startDateTime.valueOf() - b.startDateTime.valueOf());
+  }
+
+  /**
+   * 候補日程をフォームの入力行と同期する。有効な行に含まれない既存候補は削除し、
+   * eventId の有無で既存候補の更新・新規作成を振り分ける
+   * @param {{calendarId: string, summary: string, isAllDay: boolean, timeZone?: string}} mainEvent 本体イベント情報
+   * @param {string} group 書き込む候補日程グループ ID (新規・更新する候補へ付与)
+   * @param {Array<import('@/services/event-tentative-dates.js').TentativeDateFormRow>} rows 入力行
+   * @param {string} [prevGroup] 既存候補を探すための以前のグループ ID (省略時は group と同じ)
+   * @returns {Promise<void>}
+   */
+  async function syncTentativeCandidates(mainEvent, group, rows, prevGroup = group) {
+    if (!group && !prevGroup) return;
+    const existing = prevGroup ? await listTentativeCandidates(mainEvent.calendarId, prevGroup) : [];
+    const parsed = (rows ?? []).map((row) => ({ row, candidate: formRowToTentativeDate(row, mainEvent.isAllDay) })).filter((entry) => entry.candidate);
+    const keepIds = new Set(parsed.map((entry) => entry.row.eventId).filter(Boolean));
+    for (const candidate of existing.filter((event) => !keepIds.has(event.id))) await removeEvent(candidate.id, candidate.calendarId);
+    // グループ ID が無ければ本体との紐づけができないため新規作成は行わない
+    if (!group) return;
+    for (const { row, candidate } of parsed) {
+      const body = buildTentativeEventBody(mainEvent, candidate, group);
+      if (row.eventId && existing.some((event) => event.id === row.eventId)) await updateEvent(row.eventId, mainEvent.calendarId, body);
+      else await createEvent(body, mainEvent.calendarId);
+    }
+  }
+
+  /**
+   * イベントを削除する。候補日程を持つ本体イベントは紐づく候補イベントも道連れに削除する
    * @param {string} gEventId イベント ID
    * @param {string} gCalendarId カレンダー ID
    * @returns {Promise<boolean>} 削除に成功したかどうか
    */
   async function removeEvent(gEventId, gCalendarId) {
+    // 本体イベントの削除では紐づく候補日程イベントも道連れに削除する
+    const removed = (await getStoredEvents()).find((/** @type {HandyCalendarEvent} */ event) => event.id === gEventId && event.calendarId === gCalendarId);
+    const orphanGroup = removed && !isTentativeCandidate(removed) ? tentativeGroupOf(removed) : null;
     recentlyRemovedEventKeys.set(`${gCalendarId}:${gEventId}`, Date.now());
     await removeStoredEvent(gEventId, gCalendarId);
     eventStore.invalidateEventCache();
     notifyEventDataChanged();
     if (userStore.isOffline || !authStore.isAuthenticated) {
       queueOperation({ type: 'remove', calendarId: gCalendarId, eventId: gEventId });
-      return true;
+    } else {
+      void syncRemovedEvent(gEventId, gCalendarId);
     }
-    void syncRemovedEvent(gEventId, gCalendarId);
+    for (const candidate of await listTentativeCandidates(gCalendarId, orphanGroup)) await removeEvent(candidate.id, candidate.calendarId);
     return true;
   }
 
@@ -798,6 +845,8 @@ export function useEvents() {
     createEvent,
     updateEvent,
     removeEvent,
+    listTentativeCandidates,
+    syncTentativeCandidates,
     syncPendingOperations,
   };
 }

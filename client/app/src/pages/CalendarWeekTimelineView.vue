@@ -740,7 +740,7 @@ onUnmounted(() => {
             <div class="allday-label">終日</div>
             <div v-for="day in weekDays" :key="day.format('YYYY-MM-DD')" class="allday-cell" :class="{ 'is-in-drag-range': isInContextRange(day) }" @click="handleDayCellClick(day)" @contextmenu="handleDateContextMenu($event, day)">
               <span v-if="getDayTaskCount(day) > 0" class="task-count-chip" :aria-label="`タスク ${getDayTaskCount(day)}件`">タスク +{{ getDayTaskCount(day) }}</span>
-              <button v-for="evt in allDayEventsFor(day)" :key="`${evt.calendarId}:${evt.id}`" type="button" class="allday-chip" :class="{ 'is-dot': isDotEventBar(evt) }" :style="getEventBarStyle(evt)" @click="(e) => handleEventClick(e, evt, day)">
+              <button v-for="evt in allDayEventsFor(day)" :key="`${evt.calendarId}:${evt.id}`" type="button" class="allday-chip" :class="{ 'is-dot': isDotEventBar(evt), 'is-tentative': evt.isTentative }" :style="getEventBarStyle(evt)" @click="(e) => handleEventClick(e, evt, day)">
                 <i v-if="isDotEventBar(evt)" class="event-dot" :style="{ backgroundColor: getEventDotColor(evt) }"></i><InlineEmoji :emoji="evt.icon" /> {{ evt.summary }}
               </button>
             </div>
@@ -776,7 +776,7 @@ onUnmounted(() => {
                 :key="`${block.event.calendarId}:${block.event.id}`"
                 type="button"
                 class="event-block"
-                :class="{ 'is-dot': isDotEventBar(block.event) }"
+                :class="{ 'is-dot': isDotEventBar(block.event), 'is-tentative': block.event.isTentative }"
                 :style="{
                   top: `${block.top}%`,
                   height: `${block.height}%`,
@@ -1078,6 +1078,10 @@ $gutter-width: 3.25rem;
       text-overflow: ellipsis;
       justify-content: flex-start;
 
+      &.is-tentative {
+        opacity: 0.55;
+      }
+
       &.is-dot {
         background: transparent;
         color: var(--text);
@@ -1154,6 +1158,10 @@ $gutter-width: 3.25rem;
       overflow: hidden;
       text-align: left;
       cursor: pointer;
+
+      &.is-tentative {
+        opacity: 0.55;
+      }
 
       &.is-dot {
         background: transparent;

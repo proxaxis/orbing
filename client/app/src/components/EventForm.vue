@@ -23,10 +23,15 @@ import AccordionMenu from '@/components/AccordionMenu.vue';
 import EventFormAttendeeField from '@/components/items/EventFormAttendeeField.vue';
 import EventFormRecurrenceField from '@/components/items/EventFormRecurrenceField.vue';
 import EventFormReminderField from '@/components/items/EventFormReminderField.vue';
+import EventFormAlarmField from '@/components/items/EventFormAlarmField.vue';
+import EventFormTentativeDatesField from '@/components/items/EventFormTentativeDatesField.vue';
 import EventFormPhotoAlbumField from '@/components/items/EventFormPhotoAlbumField.vue';
 import EventFormColorField from '@/components/items/EventFormColorField.vue';
 import EventFormTemplateSaveDialog from '@/components/items/EventFormTemplateSaveDialog.vue';
 import { useEventTemplates, createEventTemplate } from '@/composables/useEventTemplates.js';
+import { useAlarms } from '@/composables/useAlarms.js';
+import { ALARM_MODES } from '@/services/event-alarms.js';
+import { tentativeGroupOf, isTentativeCandidate, tentativeDatesOf, tentativeEventToFormRow, tentativeDateToFormRow, formRowToTentativeDate, TENTATIVE_GROUP_PROPERTY, TENTATIVE_DATES_PROPERTY } from '@/services/event-tentative-dates.js';
 import { normalizeTags, appendTagsToDescription, TAGS_SHARED_PROPERTY } from '@/services/event-tags.js';
 import { buildTaskSharedProperties, isTaskEvent, isTaskDeferred, taskStatusLabel, taskStatusOf, TASK_SHARED_PROPERTY_KEYS, TASK_STATUS_NOT_STARTED, TASK_STATUSES } from '@/services/task-events.js';
 import IconFloppyDisk from '@/components/icons/IconFloppyDisk.vue';
@@ -43,6 +48,7 @@ import IconUserLock from '@/components/icons/IconUserLock.vue';
 import IconClock from '@/components/icons/IconClock.vue';
 import IconImage from '@/components/icons/IconImage.vue';
 import IconPalette from '@/components/icons/IconPalette.vue';
+import IconAlarmClock from '@/components/icons/IconAlarmClock.vue';
 
 const props = defineProps({
   submitLabel: { type: String, default: '保存' },
@@ -67,6 +73,7 @@ const people = usePeople();
 const photos = usePhotos();
 const auth = useAuth();
 const eventTemplates = useEventTemplates();
+const { loadAlarms } = useAlarms();
 
 // #region State
 /** @type {Ref<boolean>} カレンダーセレクターが開いているかどうか */
@@ -91,6 +98,10 @@ let peopleSearchGeneration = 0;
 const dateFields = reactive({ startDate: '', endDate: '', startTime: '', endTime: '' });
 /** @type {Ref<{value: number, unit: 'minute'|'hour'|'day'}[]>} イベント開始前に送る通知の一覧 */
 const reminders = ref([]);
+/** @type {Ref<Array<{id: string, minutes: number, mode: string, enabled: boolean}>>} イベントに紐づくアラームの入力行（送信時に保存されるドラフト） */
+const alarmRows = ref([]);
+/** @type {Ref<Array<{start: string, end: string}>>} 候補日程の入力行（送信時に保存されるドラフト） */
+const candidateRows = ref([]);
 /** @type {Ref<string>} イベント個別のカラー ID（'' はカレンダーの色を使う） */
 const eventColorId = ref('');
 /** @type {Ref<boolean>} 保存時に写真共有アルバムを作成するか */
@@ -164,6 +175,9 @@ const formData = reactive({
 /** @type {ComputedRef<boolean>} 主催者としてイベントの共有情報を変更できるか（複製・テンプレート・新規は常に可） */
 const isOrganizerEvent = computed(() => Boolean(props.clone || props.template || (originalEvent.value?.raw?.organizer?.self ?? true)));
 
+/** @type {ComputedRef<boolean>} 編集中のイベントが候補日程 (tentative イベント) 自身か（その場合は候補日程欄を出さない） */
+const isEditingTentativeCandidate = computed(() => !props.clone && !props.template && isTentativeCandidate(originalEvent.value));
+
 // タスクは共有カレンダーの閲覧者へ見せないため、タスク化したら公開設定を非公開へ固定する
 watch(
   () => formData.isTask,
@@ -224,6 +238,15 @@ watch(
   (result) => {
     if (!result || result.target !== 'eventForm') return;
     userStore.formPickResult = null;
+    // 候補日程行への選択結果 (ドラッグ範囲は終日時のみ終了日にも反映)
+    if (result.field?.startsWith('candidate-')) {
+      const row = candidateRows.value[Number(result.field.slice(10))];
+      if (row) {
+        row.startDate = result.start.replace(/\D/g, '').slice(0, 8);
+        if (formData.isAllDay && result.end) row.endDate = result.end.replace(/\D/g, '').slice(0, 8);
+      }
+      return;
+    }
     if (result.end && result.end !== result.start) {
       selectDate('startDate', result.start);
       selectDate('endDate', result.end);
@@ -264,6 +287,34 @@ async function addReminderRow() {
 /** @param {number} index 削除する通知行の番号 */
 function removeReminderRow(index) {
   reminders.value.splice(index, 1);
+}
+
+/** アラームの入力行を既定値 (30 分前・音と振動) で追加する */
+function addAlarmRow() {
+  alarmRows.value.push({ id: '', minutes: 30, mode: ALARM_MODES.SOUND_VIBRATE, enabled: true });
+}
+
+/** @param {number} index 削除するアラーム入力行の番号 */
+function removeAlarmRow(index) {
+  alarmRows.value.splice(index, 1);
+}
+
+/** 候補日程の入力行を現在の開始・終了日時を既定値として追加する */
+function addCandidateRow() {
+  candidateRows.value.push({ eventId: '', startDate: formData.startDateTime.format('YYYYMMDD'), startTime: formData.startDateTime.format('HHmm'), endDate: formData.endDateTime.format('YYYYMMDD'), endTime: formData.endDateTime.format('HHmm') });
+}
+
+/** @param {number} index 日付ボタン押下でメインカレンダーからの候補日選択を開始する */
+function openCandidateDatePicker(index) {
+  const digits = candidateRows.value[index]?.startDate ?? '';
+  const base = digits.length === 8 ? toDayjs(`${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`) : formData.startDateTime;
+  if (base?.isValid?.()) userStore.nowUsingDate = base;
+  userStore.beginFormDatePick('eventForm', `candidate-${index}`);
+}
+
+/** @param {number} index 削除する候補日程入力行の番号 */
+function removeCandidateRow(index) {
+  candidateRows.value.splice(index, 1);
 }
 
 /**
@@ -518,6 +569,12 @@ function submitForm() {
   if (isOrganizer && tags.length) shared[TAGS_SHARED_PROPERTY] = JSON.stringify(tags);
   // タスクのメタデータは shared 拡張プロパティへ保持する（招待者も変更できるようイベント側で guestsCanModify を立てる）
   if (isOrganizer && formData.isTask) Object.assign(shared, buildTaskSharedProperties({ status: formData.taskStatus, isDeferred: formData.taskDeferred }));
+  // 候補日程は本体とは別の tentative イベントとして保存する。本体と候補の双方に
+  // 持つグループ ID (shared 拡張プロパティ) で紐づけ、全行削除時はグループキーを消す
+  const candidateRowsParsed = candidateRows.value.filter((row) => formRowToTentativeDate(row, formData.isAllDay));
+  const prevTentativeGroup = props.clone || props.template || isTentativeCandidate(originalEvent.value) ? null : tentativeGroupOf(originalEvent.value);
+  const tentativeGroup = isOrganizer && candidateRowsParsed.length ? (prevTentativeGroup ?? globalThis.crypto?.randomUUID?.() ?? `${dayjs().valueOf()}-${Math.random().toString(36).slice(2)}`) : null;
+  if (isOrganizer && tentativeGroup) shared[TENTATIVE_GROUP_PROPERTY] = tentativeGroup;
   const privateProperties = { ...(originalEvent.value?.raw?.extendedProperties?.private ?? {}) };
   if (formData.privacyNote.trim()) privateProperties.privacyNote = formData.privacyNote.trim();
   else delete privateProperties.privacyNote;
@@ -529,7 +586,7 @@ function submitForm() {
     // shared の削除はフォームが管理するキーに限定する。写真アルバム紐づけなど
     // 他機能が shared に保持するキーまで null で消してしまわないようにするため
     if (isOrganizer) {
-      for (const key of ['icon', TAGS_SHARED_PROPERTY, HOLIDAY_ADJUSTMENT_PROPERTY, ...TASK_SHARED_PROPERTY_KEYS]) {
+      for (const key of ['icon', TAGS_SHARED_PROPERTY, HOLIDAY_ADJUSTMENT_PROPERTY, TENTATIVE_DATES_PROPERTY, TENTATIVE_GROUP_PROPERTY, ...TASK_SHARED_PROPERTY_KEYS]) {
         if (key in (originalEvent.value?.raw?.extendedProperties?.shared ?? {}) && !(key in sharedOut)) sharedOut[key] = null;
       }
     }
@@ -579,6 +636,8 @@ function submitForm() {
     calendarId: formData.calendarId,
     attendees: attendees.value,
     createPhotoAlbum: createPhotoAlbum.value && !existingPhotoAlbum.value,
+    alarms: alarmRows.value.map((row) => ({ ...row })),
+    tentatives: isOrganizer && !isTentativeCandidate(originalEvent.value) ? { group: tentativeGroup, prevGroup: prevTentativeGroup, rows: candidateRows.value.map((row) => ({ ...row })) } : null,
   });
 }
 
@@ -827,6 +886,20 @@ onMounted(async () => {
         endTime: formData.endDateTime.format('HHmm'),
       });
       initReminders(originalEvent.value, formData.calendarId);
+      // 紐づくアラームをドラフト行へ複写する（送信時にまとめて保存。
+      // 複製では新しいイベントへ新規アラームとして引き継ぐため id は付けない）
+      alarmRows.value = (await loadAlarms())
+        .filter((alarm) => alarm.calendarId === originalEvent.value?.calendarId && alarm.eventId === originalEvent.value?.id)
+        .map((alarm) => ({ id: props.clone ? '' : alarm.id, minutes: alarm.minutes, mode: alarm.mode, enabled: alarm.enabled, createdAt: alarm.createdAt }));
+      // 候補日程は tentative イベントとして保存されているためグループ ID で収集する。
+      // 旧形式 (shared プロパティの JSON) に候補が残っている場合は行へ移行する
+      const keepCandidateId = !props.clone && !props.template;
+      const tentativeGroup = props.clone || props.template || isTentativeCandidate(originalEvent.value) ? null : tentativeGroupOf(originalEvent.value);
+      const storedCandidates = tentativeGroup ? await events.listTentativeCandidates(originalEvent.value?.calendarId, tentativeGroup) : [];
+      candidateRows.value = [
+        ...storedCandidates.map((candidate) => tentativeEventToFormRow(candidate, originalEvent.value?.isAllDay ?? formData.isAllDay, keepCandidateId)),
+        ...tentativeDatesOf(originalEvent.value).map((candidate) => tentativeDateToFormRow(candidate, originalEvent.value?.isAllDay ?? formData.isAllDay)),
+      ];
       eventColorId.value = originalEvent.value?.eventColorId ?? '';
       eventTagsInput.value = (originalEvent.value?.tags ?? []).join(' ');
       attendees.value = (originalEvent.value?.raw?.attendees ?? []).reduce((result, attendee) => {
@@ -1008,6 +1081,22 @@ watch(() => formData.summary, updateTitleSuggestions);
         <label
           ><span><IconBell />通知</span>
           <EventFormReminderField :reminders="reminders" @add-reminder="addReminderRow" @remove-reminder="removeReminderRow" />
+        </label>
+      </section>
+
+      <!-- 候補日程（あとから 1 件で確定する仮の日程。グループ紐づけは shared プロパティのため主催者のみ。候補イベント自体の編集では出さない） -->
+      <section v-if="isOrganizerEvent && !isEditingTentativeCandidate" class="accordion-content">
+        <label
+          ><span><IconCalendar size="0.9rem" />候補日程</span>
+          <EventFormTentativeDatesField :candidates="candidateRows" :is-all-day="formData.isAllDay" @add-candidate="addCandidateRow" @remove-candidate="removeCandidateRow" @pick-date="openCandidateDatePicker" />
+        </label>
+      </section>
+
+      <!-- アラーム設定（新規作成時は保存したイベントへ紐づく） -->
+      <section class="accordion-content">
+        <label
+          ><span><IconAlarmClock size="0.9rem" />アラーム</span>
+          <EventFormAlarmField :alarms="alarmRows" @add-alarm="addAlarmRow" @remove-alarm="removeAlarmRow" />
         </label>
       </section>
 

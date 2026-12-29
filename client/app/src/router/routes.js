@@ -147,6 +147,15 @@ const routes = [
           sub: () => import('@/pages/UserConfigView.vue'),
         },
       },
+      {
+        path: '/usr/alarms',
+        name: 'SetAlarms',
+        components: {
+          default: () => import('@/pages/CalendarMainView.vue'),
+          nav: () => import('@/pages/UserCalendarsView.vue'),
+          sub: () => import('@/pages/SetAlarms.vue'),
+        },
+      },
     ],
   },
   {

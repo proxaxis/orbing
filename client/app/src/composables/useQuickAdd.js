@@ -556,6 +556,23 @@ let enginePromise = null;
 const MAX_QUICK_ADD_ATTEMPTS = 3;
 
 /**
+ * モデルキャッシュが消去されないよう、オリジンのストレージを永続化する。
+ * WebLLM は Cache Storage (best-effort) にモデルを置くため、
+ * 端末の容量逼迫やアプリ更新で追い出されると再ダウンロードが必要になる。
+ * 永続化が許可されれば自動削除の対象外になる。
+ * @returns {Promise<boolean>} 永続化が有効になれば true
+ */
+async function ensurePersistentStorage() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
+}
+
+/**
  * WebLLM エンジンを取得する。未取得ならモデルの読み込み（初回はダウンロード）を開始する
  * @returns {Promise<any>} MLCEngine インスタンス
  */
@@ -577,6 +594,8 @@ export function ensureQuickAddEngine() {
     };
     // 初回実行まで本体をバンドルしないよう動的 import する
     const webllm = await import('@mlc-ai/web-llm');
+    // ダウンロード前に永続ストレージを要求し、モデルキャッシュの自動削除を防ぐ
+    void ensurePersistentStorage();
     const engine = new webllm.MLCEngine();
     engine.setInitProgressCallback((/** @type {{text: string, progress: number}} */ report) => {
       quickAddEngineState.value = { status: 'loading', message: report.text, progress: report.progress ?? 0 };

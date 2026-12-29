@@ -6,6 +6,7 @@
 import dayjs from '@/services/dayjs.js';
 import * as gCalAPI from '@/services/google-calendar-api.js';
 import { CACHE_KEYS, readCache, writeCache } from '@/composables/useCache.js';
+import { remapStoredAlarmsEventId } from '@/services/event-alarms.js';
 
 /**
  * @typedef {Object} EventOperation
@@ -141,6 +142,8 @@ export async function processEventOperations(operations, token) {
         const result = await gCalAPI.insertEvent(token, operation.calendarId, operation.body ?? {}, { sendUpdates: 'all' });
         if (result?.id && operation.localId) {
           createdIds.set(operation.localId, result.id);
+          // ローカル ID に紐づけられたアラームの対象をサーバ ID へ追従させる
+          await remapStoredAlarmsEventId(operation.calendarId, operation.localId, result.id);
           /** @type {any} ローカル保存済みのイベント */
           const local = (await getStoredEvents()).find((/** @type {any} */ event) => event.id === operation.localId);
           if (local) {

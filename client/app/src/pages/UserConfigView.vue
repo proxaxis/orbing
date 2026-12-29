@@ -14,6 +14,7 @@ import UserConfigViewWeatherSection from '@/components/items/UserConfigViewWeath
 import UserConfigViewDriveSyncSection from '@/components/items/UserConfigViewDriveSyncSection.vue';
 import UserConfigViewLlmSection from '@/components/items/UserConfigViewLlmSection.vue';
 import UserConfigViewNotificationSection from '@/components/items/UserConfigViewNotificationSection.vue';
+import UserConfigViewAlarmSection from '@/components/items/UserConfigViewAlarmSection.vue';
 import UserConfigViewSyncSection from '@/components/items/UserConfigViewSyncSection.vue';
 import UserConfigViewDataSection from '@/components/items/UserConfigViewDataSection.vue';
 import IconArrowRotateLeft from '@/components/icons/IconArrowRotateLeft.vue';
@@ -265,6 +266,10 @@ function save() {
 
       <AccordionMenu label="通知設定">
         <UserConfigViewNotificationSection />
+      </AccordionMenu>
+
+      <AccordionMenu label="アラーム">
+        <UserConfigViewAlarmSection />
       </AccordionMenu>
 
       <AccordionMenu label="同期設定">

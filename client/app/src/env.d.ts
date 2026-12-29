@@ -47,6 +47,8 @@ declare global {
     startDateTime: Dayjs;
     endDateTime: Dayjs;
     isAllDay: boolean;
+    /** Google の status: 'tentative' (仮押さえ・候補日程) のイベントか */
+    isTentative?: boolean;
     icon?: string;
     eventColorId?: string;
     calendarColorId?: string;

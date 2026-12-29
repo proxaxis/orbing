@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import dayjs from '@/services/dayjs.js';
 import { useEventActions } from '@/composables/useEventActions.js';
+import { tentativeGroupOf, isTentativeCandidate } from '@/services/event-tentative-dates.js';
+import { getStoredEvents } from '@/services/event-offline.js';
 import { useTasks } from '@/composables/useTasks.js';
 import { isTaskDeferred, isTaskEvent, normalizeTaskStatus, taskStatusLabel, taskStatusOf, TASK_STATUSES } from '@/services/task-events.js';
 import { parseGoogleMapsLink, fetchPlaceInfo } from '@/services/google-maps.js';
@@ -150,6 +152,43 @@ function formatReminderMinutes(minutes) {
 
 const reminderText = computed(() => reminderMinutesList.value.map(formatReminderMinutes).join(' / '));
 
+/** @type {Ref<HandyCalendarEvent[]>} イベントに紐づく候補日程 (tentative イベント) */
+const candidateEvents = ref([]);
+
+/** @type {Ref<HandyCalendarEvent|null>} このイベントが候補日程のとき、その本体イベント */
+const tentativeMainEvent = ref(null);
+
+/**
+ * @param {HandyCalendarEvent} candidate 候補日程イベント
+ * @returns {string} 候補日程の表示文字列
+ */
+function formatCandidateDate(candidate) {
+  const start = candidate.startDateTime;
+  // 終日候補の end は排他 (終了日の翌日) のため表示は 1 日戻す
+  const end = candidate.isAllDay ? candidate.endDateTime.subtract(1, 'day') : candidate.endDateTime;
+  if (candidate.isAllDay) {
+    if (start.isSame(end, 'day')) return start.format('M月D日 (ddd)');
+    return `${start.format('M月D日 (ddd)')} 〜 ${end.format('M月D日 (ddd)')}`;
+  }
+  if (start.isSame(end, 'day')) return `${start.format('M月D日 (ddd) HH:mm')} 〜 ${end.format('HH:mm')}`;
+  return `${start.format('M月D日 (ddd) HH:mm')} 〜 ${end.format('M月D日 (ddd) HH:mm')}`;
+}
+
+/**
+ * 候補日程のいずれかでイベントの日時を確定する
+ * @param {HandyCalendarEvent} candidate 確定する候補日程イベント
+ */
+async function confirmCandidateDate(candidate) {
+  if (!event.value) return;
+  if (await eventActions.confirmTentativeDate(event.value, candidate)) await loadEvent();
+}
+
+/** このイベントが候補日程 (仮押さえ) であるとき、本体イベントを開く */
+function openTentativeMainEvent() {
+  if (!tentativeMainEvent.value) return;
+  router.push({ name: 'EventDetail', query: { eid: tentativeMainEvent.value.id, cid: tentativeMainEvent.value.calendarId } });
+}
+
 /** @param {'accepted'|'declined'|'needsAction'} responseStatus 本人の参加ステータスを更新します。 */
 async function respondToInvitation(responseStatus) {
   if (!event.value || !myAttendee.value || userStore.isLoading) return;
@@ -228,6 +267,15 @@ async function loadEvent() {
   const result = await eventActions.loadSelectedEvent(route.query);
   if (!result) return;
   event.value = result;
+  // 候補日程はグループ ID が一致する tentative イベントとして本体とは別に存在する
+  const group = tentativeGroupOf(result);
+  if (isTentativeCandidate(result)) {
+    candidateEvents.value = [];
+    tentativeMainEvent.value = (await getStoredEvents()).find((evt) => evt.calendarId === result.calendarId && tentativeGroupOf(evt) === group && !isTentativeCandidate(evt)) ?? null;
+  } else {
+    tentativeMainEvent.value = null;
+    candidateEvents.value = await eventActions.listTentativeCandidates(result.calendarId, group);
+  }
   rfPhotoAlbum.value?.reload();
 }
 
@@ -361,6 +409,22 @@ watch(
           </button>
         </div>
       </dl>
+
+      <!-- 候補日程（確定するとイベント本体の日時へ反映される） -->
+      <AccordionMenu v-if="candidateEvents.length" :label="`候補日程（${candidateEvents.length}件）`">
+        <ul class="candidate-dates-container">
+          <li v-for="candidate in candidateEvents" :key="candidate.id">
+            <span>{{ formatCandidateDate(candidate) }}</span>
+            <button v-if="canWriteCalendar" type="button" @click="confirmCandidateDate(candidate)">この日程で確定</button>
+          </li>
+        </ul>
+      </AccordionMenu>
+
+      <!-- このイベントが候補日程 (仮押さえ) の場合の案内 -->
+      <p v-if="isTentativeCandidate(event)" class="tentative-banner">
+        この予定は{{ tentativeMainEvent ? ` "${tentativeMainEvent.summary}" の` : '' }}候補日程 (仮押さえ) です
+        <button v-if="tentativeMainEvent" type="button" @click="openTentativeMainEvent">元の予定を開く</button>
+      </p>
 
       <!-- 写真アルバム -->
       <EventDetailViewPhotoAlbum ref="rfPhotoAlbum" :event="event" :has-other-attendees="hasOtherAttendees" />
@@ -688,6 +752,51 @@ span[data-response-status='needsAction'] {
     fill: var(--warning);
     margin-left: var(--space-xs);
     vertical-align: middle;
+  }
+}
+
+.candidate-dates-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+    border-radius: var(--border-radius);
+  }
+
+  button {
+    background-color: var(--bg-3);
+    padding: var(--space-xxs) var(--space-sm);
+    white-space: nowrap;
+
+    &:hover {
+      background-color: var(--bg-4);
+    }
+  }
+}
+
+.tentative-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  background-color: var(--bg-2);
+  border-radius: var(--border-radius);
+  color: var(--color-text-subtle);
+
+  button {
+    background-color: var(--bg-3);
+    padding: var(--space-xxs) var(--space-sm);
+    white-space: nowrap;
+
+    &:hover {
+      background-color: var(--bg-4);
+    }
   }
 }
 

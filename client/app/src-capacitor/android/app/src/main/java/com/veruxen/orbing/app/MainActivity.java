@@ -10,5 +10,6 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(OrbitWidgetBridge.class);
         super.onCreate(savedInstanceState);
+        AlarmChannels.ensure(this);
     }
 }

@@ -9,6 +9,7 @@
 import dayjs from '@/services/dayjs.js';
 import { CACHE_KEYS, SYNC_TAGS, readCache, writeCache } from '@/composables/useCache.js';
 import { processEventOperations, readEventOperations, writeEventOperations } from '@/services/event-offline.js';
+import { alarmModeOfKey } from '@/services/event-alarms.js';
 import { syncAllStoredShareSpecs } from '@/services/share-sync.js';
 
 /** @type {string} アプリシェルのキャッシュ名 */
@@ -86,11 +87,15 @@ async function deliverDueNotifications() {
     // タスクのダイジェスト通知など、エントリ側に文言を持つ通知はそれを優先する
     const title = entry.title ?? `${entry.icon ?? ''} ${entry.summary ?? '予定'}`.trim();
     const body = entry.body ?? `${dayjs(entry.start).format('M月D日 (ddd) HH:mm')} 開始（${entry.minutes > 0 ? `${entry.minutes}分前` : '開始時刻'} / あと${minutesLeft}分）`;
+    // アラーム通知 (alarm|<モード>|...) はキーの鳴動モードに応じて振動パターンを付ける
+    const alarmMode = alarmModeOfKey(entry.key);
+    const vibrate = alarmMode === 'sound-vibrate' || alarmMode === 'vibrate' ? [900, 300, 900, 300] : undefined;
     await self.registration.showNotification(title, {
       body,
       tag: `orbit-event-${entry.key}`,
       icon: '/android-chrome-192x192.png',
       badge: '/android-chrome-192x192.png',
+      vibrate,
       data: { eid: entry.eid, cid: entry.cid, url: eventDetailUrl(entry.eid, entry.cid) },
     });
   }

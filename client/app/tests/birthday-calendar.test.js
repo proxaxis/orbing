@@ -172,7 +172,7 @@ describe('誕生日イベントの取得クエリ', () => {
     const birthdays = found.filter((event) => event.id === 'bday-1');
     expect(birthdays).toHaveLength(1);
     expect(birthdays[0].calendarId).toBe(BIRTHDAY_CALENDAR_ID);
-    expect(birthdays[0].icon).toBe('🎂');
+    expect(birthdays[0].icon).toBe('📌');
     expect(found.some((event) => event.id === 'evt-1')).toBe(true);
   });
 
