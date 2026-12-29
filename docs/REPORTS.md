@@ -219,3 +219,5 @@ YYYY-MM-DD | <commit> | 概要
 | 2026-12-28 | 06366e9 | app_android: 戻るキーでのクラッシュ修正 (ルートで moveTaskToBack) + バー内絵文字のはみ出し解消 (絵文字ランを分割して縮小描画) |
 | 2026-12-29 | bc28b62 | app_android: ドロワーのアカウントカードから "カレンダー: 連携済み" 表示を削除 |
 | 2026-12-29 | d56ab87 | app_android: ドロワータイトル "Orbit カレンダー" を "Orbing カレンダー" に修正 |
+| 2026-12-29 | 7f3995a | server: POST /login/android 追加 (serverAuthCode 交換 → User/OAuthGrant 保存 → sessionId 返却) |
+| 2026-12-29 | 0182f4a | app_android: Google ログインをネイティブ Sign-In に切替え (AuthorizationClient + forceRefetch, 多段階 resolution 対応, debug もアップロード鍵署名で OAuth SHA-1 一致) |
