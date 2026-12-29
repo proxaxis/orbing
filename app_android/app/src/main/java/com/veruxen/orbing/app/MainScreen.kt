@@ -1035,7 +1035,7 @@ private fun DrawerContent(
 ) {
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Text(
-            "Orbit カレンダー",
+            "Orbing カレンダー",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = orb.text,
