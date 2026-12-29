@@ -35,7 +35,7 @@ Orbit Calendar のネイティブ Android アプリ (Kotlin リライト版). `c
 
 ```bash
 export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037
-ADB="~/.local/bin/adb -s 192.168.137.74:38981"   # シリアルは adb devices の最新出力から取る (ワイヤレスデバッグのポートは端末側で変わる)
+ADB="~/.local/bin/adb -s adb-QV7109TU5J-rhUZVP._adb-tls-connect._tcp"   # シリアルは adb devices の最新出力から取る (ワイヤレスデバッグのポートは端末側で変わる. mDNS 名のエントリでも可)
 ```
 
 ### ビルドからインストールまで
