@@ -1055,14 +1055,6 @@ private fun DrawerContent(
                     Text("ログアウト", fontSize = 12.sp, color = orb.primary,
                         modifier = Modifier.clickable { vm.logout() })
                 }
-                if (auth.grants.isNotEmpty()) {
-                    Text(
-                        "カレンダー: " + if (auth.grants["main"] == true) "連携済み" else "未連携",
-                        fontSize = 11.sp,
-                        color = orb.textLight,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
             } else {
                 Row(
                     Modifier
