@@ -222,3 +222,5 @@ YYYY-MM-DD | <commit> | 概要
 | 2026-12-29 | 7f3995a | server: POST /login/android 追加 (serverAuthCode 交換 → User/OAuthGrant 保存 → sessionId 返却) |
 | 2026-12-29 | 0182f4a | app_android: Google ログインをネイティブ Sign-In に切替え (AuthorizationClient + forceRefetch, 多段階 resolution 対応, debug もアップロード鍵署名で OAuth SHA-1 一致) |
 | 2026-12-29 | a522d95 | app_android: ドロワーの ⋮ メニュー位置修正 (ボタン直下アンカー + オーバーレイをドロワー上層へ移動) |
+| 2026-12-29 | e284243 | server: /login/android の交換失敗時に Google のエラー詳細をログ出力 |
+| 2026-12-29 | e92f3c0 | client: アラーム機能と仮日程対応 (versionCode 6 リリース分) |
