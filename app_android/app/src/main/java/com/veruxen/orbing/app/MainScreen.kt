@@ -127,6 +127,8 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
         else -> 0
     }
 
+    // メニューはドロワーより手前に出すためドロワー外の最上位 Box に配置する
+    Box(Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         // グリッドの右スワイプ (前月移動) と誤認しないよう, 開いている時だけスワイプを有効化
@@ -138,7 +140,6 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
             ) {
                 DrawerContent(
                     ui = ui, vm = vm,
-                    onCalListMenu = { x -> showMenu(x, Offset(20f * 3, 0f)) },
                     onNav = onNav,
                     showMenu = ::showMenu,
                 )
@@ -225,10 +226,11 @@ fun MainScreen(vm: MainViewModel, onNav: (Route) -> Unit) {
             if (ui.quickOpen) {
                 QuickPane(vm, ui)
             }
-
-            // メニューオーバーレイ
-            menu?.let { spec -> MenuOverlay(spec) { menu = null } }
         }
+    }
+
+    // メニューオーバーレイ (ドロワーのメニューでも sheet の上に描画される)
+    menu?.let { spec -> MenuOverlay(spec) { menu = null } }
     }
 }
 
@@ -1029,7 +1031,6 @@ private fun QuickPane(vm: MainViewModel, ui: MainViewModel.UiState) {
 private fun DrawerContent(
     ui: MainViewModel.UiState,
     vm: MainViewModel,
-    onCalListMenu: (List<MenuEntry>) -> Unit,
     onNav: (Route) -> Unit,
     showMenu: (List<MenuEntry>, Offset?) -> Unit,
 ) {
@@ -1092,6 +1093,7 @@ private fun DrawerContent(
                 Text("カレンダーリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
                 Fa(if (ui.calListOpen) "chevron-up" else "chevron-right",
                     Modifier.size(28.dp), size = 12.sp, lineHeight = 28.sp)
+                var calListMenuPos by remember { mutableStateOf(Offset.Zero) }
                 FaButton("ellipsis-vertical",
                     onClick = {
                         showMenu(listOf(
@@ -1099,9 +1101,10 @@ private fun DrawerContent(
                             MenuEntry("cloud-arrow-down", "他のカレンダーを追加") { onNav(Route.CalendarAdder) },
                             MenuEntry("eye", "全てを表示") { vm.setAllCalendars(true) },
                             MenuEntry("eye-slash", "全てを非表示") { vm.setAllCalendars(false) },
-                        ), null)
+                        ), calListMenuPos)
                     },
-                    boxSize = 28.dp, size = 14.sp)
+                    boxSize = 28.dp, size = 14.sp,
+                    modifier = Modifier.onGloballyPositioned { calListMenuPos = it.boundsInRoot().bottomLeft })
             }
             if (ui.calListOpen) {
                 Column(Modifier.padding(top = 8.dp)) {
@@ -1128,6 +1131,7 @@ private fun DrawerContent(
                             if (cal.shared) {
                                 Fa("users", Modifier.size(22.dp), size = 13.sp)
                             }
+                            var calMenuPos by remember { mutableStateOf(Offset.Zero) }
                             FaButton("ellipsis-vertical",
                                 onClick = {
                                     showMenu(listOf(
@@ -1135,9 +1139,10 @@ private fun DrawerContent(
                                         MenuEntry("share-nodes", "共有設定") { onNav(Route.SharingConfig) },
                                         MenuEntry("user-plus", "期間指定の共有") { onNav(Route.ShareManage) },
                                         MenuEntry("trash", "カレンダーを削除") {},
-                                    ), null)
+                                    ), calMenuPos)
                                 },
-                                boxSize = 28.dp, size = 14.sp)
+                                boxSize = 28.dp, size = 14.sp,
+                                modifier = Modifier.onGloballyPositioned { calMenuPos = it.boundsInRoot().bottomLeft })
                         }
                     }
                 }
@@ -1155,11 +1160,13 @@ private fun DrawerContent(
                 Text("セッションリスト", fontSize = 15.sp, color = orb.text, modifier = Modifier.weight(1f))
                 Fa(if (ui.sessionOpen) "chevron-up" else "chevron-right",
                     Modifier.size(28.dp), size = 12.sp, lineHeight = 28.sp)
+                var sessionMenuPos by remember { mutableStateOf(Offset.Zero) }
                 FaButton("ellipsis-vertical",
                     onClick = {
-                        showMenu(listOf(MenuEntry("trash", "全て削除") {}), null)
+                        showMenu(listOf(MenuEntry("trash", "全て削除") {}), sessionMenuPos)
                     },
-                    boxSize = 28.dp, size = 14.sp)
+                    boxSize = 28.dp, size = 14.sp,
+                    modifier = Modifier.onGloballyPositioned { sessionMenuPos = it.boundsInRoot().bottomLeft })
             }
             if (ui.sessionOpen) {
                 Column(Modifier.padding(top = 8.dp)) {
