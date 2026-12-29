@@ -28,7 +28,7 @@ export const registerLoginAndroidRoutes = (app) => {
     try {
       ({ tokens } = await client.getToken(code));
     } catch (err) {
-      console.error('Failed to exchange android auth code:', errMessage(err));
+      console.error('Failed to exchange android auth code:', errMessage(err), JSON.stringify(/** @type {any} */ (err)?.response?.data ?? null));
       return c.json({ error: 'unauthorized' }, 401);
     }
 
